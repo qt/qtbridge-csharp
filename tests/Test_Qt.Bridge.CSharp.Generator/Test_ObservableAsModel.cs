@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
 
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -100,9 +99,6 @@ namespace Test_Qt.Bridge.CSharp.Generator
                 + @"(?:_\d+__\w+)?\s*:\s*public\s+QAbstractListModel,",
                 hpp, "ObservableCollection<T> should derive from QAbstractListModel.");
 
-            Assert.Contains("void handleCollectionChanged(QObject* qEvArgs);", hpp,
-                "handleCollectionChanged declaration missing.");
-
             Assert.MatchesRegex(new Regex(@"Q_SIGNAL\s+void\s+collectionChanged\s*\(", RegexOptions
                 .Singleline), hpp, "collectionChanged signal missing.");
 
@@ -112,7 +108,7 @@ namespace Test_Qt.Bridge.CSharp.Generator
         }
 
         [TestMethod]
-        public async Task Observable_HandleCollectionChanged_Covers_All_Actions_And_Uses_Wrappers()
+        public async Task Observable_Rows_Are_Read_Through_The_Collection_Sync()
         {
             using var result = await TestCodeGenerator.GenerateAsync([Source],
                 sourceRefs: [typeof(ObservableCollection<>).Assembly],
@@ -131,19 +127,26 @@ namespace Test_Qt.Bridge.CSharp.Generator
             Assert.Contains("#include <QThread>", cpp,
                 "Missing '#include <QThread>' in generated sources for ObservableCollection.");
 
-            Assert.MatchesRegex(@"void\s+System::Collections::ObjectModel::ObservableCollection_1__"
-                + @"\w+::handleCollectionChanged\(QObject\*\s+qEvArgs\)",
-                cpp, "handleCollectionChanged definition missing.");
+            AssertReadsThroughCollectionSync(cpp);
+        }
 
-            const string pattern = @"case\s+System::Collections::Specialized::"
-                + @"NotifyCollectionChangedAction::(Add|Remove|Replace|Move|Reset)\s*:(\s*//.*)?";
-
-            string[] expectedCases = ["Add", "Remove", "Replace", "Move", "Reset"];
-            var matches = Regex.Matches(cpp, pattern);
-            foreach (var expectedCase in expectedCases) {
-                var found = matches.Any(m => m.Groups[1].Value == expectedCase);
-                Assert.IsTrue(found, $"The expected case '{expectedCase}' was not found.");
-            }
+        // The model must take its rows from the mirror of the collection and leave the mapping
+        // of collection changes to QDotNetCollectionSync.
+        private static void AssertReadsThroughCollectionSync(string cpp)
+        {
+            Assert.Contains("#include <qdotnetcollectionsync.h>", cpp);
+            Assert.Contains("std::make_unique<QDotNetCollectionSync>(q, *q,", cpp);
+            Assert.Contains("return d->mirrorCount();", cpp);
+            Assert.Contains("index.row() >= d->mirrorCount()", cpp);
+            Assert.Contains("d->mirrorItem(", cpp);
+            Assert.MatchesRegex(@"::count\(\) const\s*\{\s*return d->mirrorCount\(\);", cpp);
+            Assert.Contains(
+                "if (signal.enclosingMetaObject() == &QAbstractItemModel::staticMetaObject)", cpp);
+            Assert.Contains("QMetaObject::invokeMethod(this, [this] { d->collectionSync(); }, "
+                + "Qt::QueuedConnection);", cpp);
+            Assert.DoesNotContain("NotifyCollectionChangedAction::", cpp);
+            Assert.DoesNotContain("beginInsertRows", cpp);
+            Assert.DoesNotContain("rowCountOverride", cpp);
         }
 
         private const string ObservableListSource = """
@@ -212,8 +215,10 @@ namespace Test_Qt.Bridge.CSharp.Generator
             Assert.Contains("Q_PROPERTY(qint32 count READ count NOTIFY countChanged)", header);
             Assert.Contains("qint32 count(bool cached = false) const;", header);
             Assert.Contains("Q_SIGNAL void countChanged();", header);
-            Assert.Contains("System.Collections.Generic.ICollection`1[[Test.PersonName,", implementation);
-            Assert.Contains("::get_Count\", d->fnModelCount)", implementation);
+            // The count of an observable list comes from its mirror, like the rows.
+            Assert.MatchesRegex(@"::count\(bool cached\) const\s*\{\s*Q_UNUSED\(cached\);"
+                + @"\s*return d->mirrorCount\(\);", implementation);
+            Assert.DoesNotContain("fnModelCount", implementation);
         }
 
         [TestMethod]
@@ -234,18 +239,7 @@ namespace Test_Qt.Bridge.CSharp.Generator
             Assert.Contains("public QAbstractListModel", hpp,
                 "ObservableList<T> should surface as QAbstractListModel.");
 
-            Assert.Contains("void handleCollectionChanged(QObject* qEvArgs);", hpp,
-                "Missing handleCollectionChanged declaration on the generated class.");
-
-            const string pattern = @"case\s+System::Collections::Specialized::"
-              + @"NotifyCollectionChangedAction::(Add|Remove|Replace|Move|Reset)\s*:(\s*//.*)?";
-
-            string[] expectedCases = ["Add", "Remove", "Replace", "Move", "Reset"];
-            var matches = Regex.Matches(cpp, pattern);
-            foreach (var expectedCase in expectedCases) {
-                var found = matches.Any(m => m.Groups[1].Value == expectedCase);
-                Assert.IsTrue(found, $"The expected case '{expectedCase}' was not found.");
-            }
+            AssertReadsThroughCollectionSync(cpp);
         }
     }
 }

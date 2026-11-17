@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
 
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Qt.Bridge.Models;
 using Qt.DotNet;
 using Qt.Quick;
@@ -251,6 +253,8 @@ namespace Test_QtQuickTest
 
         public void Add(string name) => Items.Add(new(name, Items.Count));
         public void RemoveFirst() => Items.RemoveAt(0);
+
+        public MetadataFailingCopyPeople FailingCopy { get; } = [];
     }
 
     // Raises collection changes the way custom INotifyCollectionChanged implementations may:
@@ -294,6 +298,43 @@ namespace Test_QtQuickTest
         }
 
         public void MoveFirstToLast() => Move(0, Count - 1);
+
+        // The caller blocks the thread of the model until the worker has finished, so the
+        // model receives every change after the collection has reached its final state.
+        public void ChangeOnWorker()
+        {
+            Task.Run(() =>
+            {
+                Add(new("a", 0));
+                Add(new("b", 1));
+                Insert(0, new("c", 2));
+                RemoveAt(1);
+                this[0] = new("d", 3);
+                Move(0, 1);
+            }).GetAwaiter().GetResult();
+        }
+
+        public void ResetOnWorker()
+        {
+            Task.Run(() =>
+            {
+                Add(new("dropped", 0));
+                Clear();
+                Add(new("final", 1));
+            }).GetAwaiter().GetResult();
+        }
+
+        public void ClearRows() => Clear();
+
+        // Returns at once; the worker adds while the thread of the model applies changes.
+        public void FillOnWorker(int count)
+        {
+            Task.Run(() =>
+            {
+                for (var i = 0; i < count; ++i)
+                    Add(new("w" + i, i));
+            });
+        }
     }
 
     public sealed class CustomCollectionChangedEventArgs(object item, int index)
@@ -311,7 +352,37 @@ namespace Test_QtQuickTest
     public sealed class SourceObservable
     {
         public SourceScriptedPeople Scripted { get; } = [];
+
+        public SourceFailingCopyPeople FailingCopy { get; } = [];
     }
+
+    // The model cannot copy the rows until Fix() is called, so its link to the collection fails.
+    public abstract class FailingCopyPeople : ObservableCollection<Person>, IEnumerable
+    {
+        private bool failing = true;
+        private int copyAttempts;
+
+        public int CopyAttempts() => copyAttempts;
+
+        public void Fix() => failing = false;
+
+        public void AddPerson(string name) => Add(new(name, Count));
+
+        // The model copies the rows through this interface.
+        IEnumerator IEnumerable.GetEnumerator()
+        {
+            ++copyAttempts;
+            return failing ? throw new InvalidOperationException("The copy fails.") : GetEnumerator();
+        }
+    }
+
+    [Qt.Export(Options = Qt.ExportAs.Metadata)]
+    public sealed class MetadataFailingCopyPeople : FailingCopyPeople
+    { }
+
+    [Qt.Export(Options = Qt.ExportAs.SourceCode)]
+    public sealed class SourceFailingCopyPeople : FailingCopyPeople
+    { }
 
     // A list model whose changes are requested from different threads.
     public abstract class ThreadedNamesBase : ListModel<string>

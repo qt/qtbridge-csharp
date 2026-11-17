@@ -62,6 +62,7 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Models
 
             // normalize the effective item type
             (itemType, var isArray) = ResolveListLike(type, itemType);
+            var isObservableList = type.IsObservableList(out _);
 
             // Gather public readable instance properties of item type. We skip indexers and static
             // properties. For built-ins we keep it empty.
@@ -108,17 +109,6 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Models
             if (type.GetPlaceholder(PrivateMemberDeclarations) is not { } privateMemberDeclaration)
                 return Error();
 
-            // rowCountOverride is a temporary override used only during remove deltas.
-            // Rationale:
-            //   When a .NET ObservableCollection<T> raises CollectionChanged(Remove),
-            //   the underlying Count has ALREADY been decremented. However, Qt's
-            //   beginRemoveRows()/endRemoveRows() contract requires the model to still
-            //   report the PRE-REMOVAL row count until endRemoveRows() completes.
-            //   To satisfy this, we set d->rowCountOverride = (currentCount + removed)
-            //   just for the duration of the remove notification, so rowCount() returns
-            //   the "old" count and Qt invariants stay intact (avoids assertions).
-            privateMemberDeclaration += "qint32 rowCountOverride = -1;";
-
             ////////////////////////////////////////////////////////////////////////////////////////
             //
             if (type.GetPlaceholder(QObjectBaseClass) is not { } qObjectBase)
@@ -161,8 +151,18 @@ QHash<int, QByteArray> roleNames() const override;
 Q_PROPERTY(qint32 count READ count NOTIFY countChanged)
 qint32 count(bool cached = false) const;
 Q_SIGNAL void countChanged();");
-                privateMemberDeclaration += "mutable QDotNetSafeMethod<qint32> fnModelCount = nullptr;";
-                implementation += $@"
+                if (isObservableList) {
+                    // QML reads the count of an observable list from its mirror, like the rows.
+                    implementation += $@"
+qint32 {type.MFn(Ns | Name)}::count(bool cached) const
+{{
+    Q_UNUSED(cached);
+    return d->mirrorCount();
+}}
+{Blank}";
+                } else {
+                    privateMemberDeclaration += "mutable QDotNetSafeMethod<qint32> fnModelCount = nullptr;";
+                    implementation += $@"
 qint32 {type.MFn(Ns | Name)}::count(bool cached) const
 {{ try {{
     return method(""{countInterface.MFn(Src | Fqn)}::get_Count"", d->fnModelCount).invoke(*this);
@@ -173,6 +173,7 @@ qint32 {type.MFn(Ns | Name)}::count(bool cached) const
     return {{}};
 }} }}
 {Blank}";
+                }
                 if (type.Implements<System.ComponentModel.INotifyPropertyChanged>())
                     type.GetPlaceholder(PropertyNotifiers).AddText(@"
 if (propertyName == QStringLiteral(""Count"") || propertyName.isEmpty())
@@ -181,8 +182,11 @@ if (propertyName == QStringLiteral(""Count"") || propertyName.isEmpty())
 
             var itemAccessor = isArray ? "get" : "item";
             var sizeAccessor = isArray ? "length" : "count";
+            // An observable list is read through its mirror, see GenerateObservableAsModel.
+            var readItem = isObservableList ? "d->mirrorItem" : itemAccessor;
+            var readSize = isObservableList ? "d->mirrorCount()" : $"this->{sizeAccessor}(false)";
             var (propertyGuard, dataBranches) = EmitGuardAndBranches(distinctRoleNames,
-                itemAccessor, itemType, typeProperties);
+                readItem, itemType, typeProperties);
 
             implementation += $@"
 QHash<int, QByteArray> {type.MFn(Ns | Name)}::roleNames() const
@@ -193,20 +197,16 @@ QHash<int, QByteArray> {type.MFn(Ns | Name)}::roleNames() const
 
 int {type.MFn(Ns | Name)}::rowCount(const QModelIndex &parent) const
 {{
-    // If a remove delta is in progress, report the pre-removal count so that
-    // Qt's beginRemoveRows()/endRemoveRows() contract holds.
-    if (d && d->rowCountOverride >= 0)
-        return d->rowCountOverride;
-    return {sizeAccessor}(false);
+    return {readSize};
 }}
 
 QVariant {type.MFn(Ns | Name)}::data(const QModelIndex &index, int role) const
 {{
-    if (index.row() < 0 || index.row() >= {sizeAccessor}())
+    if (index.row() < 0 || index.row() >= {readSize})
         return QVariant();
 
     if (role == Qt::UserRole)
-        return QVariant::fromValue({itemAccessor}(index.row()));
+        return QVariant::fromValue({readItem}(index.row()));
 {propertyGuard}{dataBranches}
     return QVariant();
 }}
@@ -230,7 +230,7 @@ QVariant {type.MFn(Ns | Name)}::data(const QModelIndex &index, int role) const
                 ? TypeOf<System.Collections.ICollection>() : null;
         }
 
-        private static (Type ItemType, bool IsTrueArray) ResolveListLike(Type t, Type currentItemType)
+        protected static (Type ItemType, bool IsTrueArray) ResolveListLike(Type t, Type currentItemType)
         {
             if (t.IsArray)
                 return (t.GetElementType(), true);

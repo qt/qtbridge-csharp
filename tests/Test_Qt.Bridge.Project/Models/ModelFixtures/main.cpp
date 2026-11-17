@@ -1,7 +1,9 @@
 // Copyright (C) 2026 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
 
+#include <QAbstractItemModel>
 #include <QFileInfo>
+#include <QQmlContext>
 #include <QStandardPaths>
 #include <QtQuickTest>
 
@@ -18,9 +20,37 @@ namespace
     }();
 }
 
+// Deletes a model from a slot of one of its reset signals; QML cannot delete a model that C++
+// owns. See tst_failedlinklifetime.qml.
+class ModelDeleter : public QObject
+{
+    Q_OBJECT
+public:
+    Q_INVOKABLE void deleteOnAboutToBeReset(QObject *object)
+    {
+        auto *model = qobject_cast<QAbstractItemModel *>(object);
+        connect(model, &QAbstractItemModel::modelAboutToBeReset, this, [model] { delete model; });
+    }
+
+    Q_INVOKABLE void deleteOnReset(QObject *object)
+    {
+        auto *model = qobject_cast<QAbstractItemModel *>(object);
+        connect(model, &QAbstractItemModel::modelReset, this, [model] { delete model; });
+    }
+};
+
 class Setup : public QtQuickTestSetup
 {
     Q_OBJECT
+
+protected:
+    void afterQmlEngineAvailable(QQmlEngine *engine) override
+    {
+        engine->rootContext()->setContextProperty("modelDeleter", &deleter);
+    }
+
+private:
+    ModelDeleter deleter;
 };
 
 int main(int argc, char **argv)

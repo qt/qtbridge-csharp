@@ -10,8 +10,9 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Models
     using static Traits;
 
     /// <summary>
-    /// Observable-Listen (ObservableCollection&lt;T&gt;, ReadOnlyObservableCollection&lt;T&gt;,
-    /// u.a. INotifyCollectionChanged + List) als QAbstractListModel mit Delta-Updates (QAIM).
+    /// Exports observable lists (ObservableCollection&lt;T&gt;,
+    /// ReadOnlyObservableCollection&lt;T&gt; and other lists that implement
+    /// INotifyCollectionChanged) as a QAbstractListModel through QDotNetCollectionSync.
     /// </summary>
     public sealed class GenerateObservableAsModel : GenerateListAsModel
     {
@@ -34,119 +35,108 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Models
             if (!baseResult.Succeeded)
                 return baseResult;
 
-            if (type.GetPlaceholder(Includes) is not { } includes)
+            if (type.GetPlaceholder(PrivateIncludes) is not { } privateIncludes)
                 return Error();
-            includes += "#include <QMetaObject>";
-            includes += "#include <QThread>";
+            privateIncludes += "#include <qdotnetcollectionsync.h>";
+            privateIncludes += "#include <QMetaMethod>";
+            privateIncludes += "#include <QPointer>";
+            privateIncludes += "#include <QThread>";
 
+            // The type of the rows, as the generated item getter of the collection returns it.
+            type.IsList(out var itemType);
+            (itemType, _) = ResolveListLike(type, itemType);
+            var itemResult = !itemType.IsObject() ? "result"
+                : itemType.Is<object>() ? "QDotNetConvert::toVariant(result, q)"
+                : "QDotNetConvert::moveToHeap(result, q)";
+
+            if (type.GetPlaceholder(PrivateMemberDeclarations) is not { } privateMembers)
+                return Error();
+            privateMembers += $@"
+std::unique_ptr<QDotNetCollectionSync> sync;
+bool syncFailed = false;
+mutable QDotNetSafeMethod<{itemType.MFn(Ns | Name)}, qint32> fnMirrorItem = nullptr;
+QDotNetCollectionSync *collectionSync();
+int mirrorCount();
+{itemType.MFn(Ns | Name | Arg)} mirrorItem(qint32 row);";
+
+            // Until rows are read, only the count has readers. It follows the events of the
+            // collection; afterwards QDotNetCollectionSync reports it with the rows.
             if (type.GetPlaceholder(Initializer) is not { } initializer)
                 return Error();
             initializer += $@"
-QObject::connect(q, &{type.MFn(Ns | Name)}::collectionChanged,
-    q, &{type.MFn(Ns | Name)}::handleCollectionChanged);
+QObject::connect(q, &{type.MFn(Ns | Name)}::collectionChanged, q, [q, d] {{
+    if (d->sync)
+        return;
+    // A link that failed is tried again on a change, not on every read; the reset makes views
+    // read the rows of the new link. The flag is cleared first, so that a change of the
+    // collection in a slot of modelAboutToBeReset does not start a second reset. A slot of the
+    // reset signals may delete the model.
+    if (d->syncFailed) {{
+        const QPointer<QObject> alive = q;
+        d->syncFailed = false;
+        q->beginResetModel();
+        if (!alive)
+            return;
+        d->collectionSync();
+        q->endResetModel();
+        if (!alive)
+            return;
+    }}
+    Q_EMIT q->countChanged();
+}});
 ";
 
-            if (type.GetPlaceholder(MethodDeclarations) is not { } methodDeclarations)
+            if (type.GetPlaceholder(EventSubscribers) is not { } subscribers)
                 return Error();
-            methodDeclarations += "void handleCollectionChanged(QObject* qEvArgs);";
-            methodDeclarations += "bool applyCollectionChange(QObject* qEvArgs);";
+            // Qt calls connectNotify() on the thread that connects, which need not be the thread
+            // of the model.
+            subscribers += @"
+if (signal.enclosingMetaObject() == &QAbstractItemModel::staticMetaObject) {
+    if (QThread::currentThread() == thread())
+        d->collectionSync();
+    else
+        QMetaObject::invokeMethod(this, [this] { d->collectionSync(); }, Qt::QueuedConnection);
+}";
 
             if (type.GetPlaceholder(MethodsImplementation) is not { } methodsImplementation)
                 return Error();
             methodsImplementation += $@"
-// Translates a collection change into the corresponding model delta, as generated source
-// models do. The collection has already changed when the event arrives, so a change that
-// cannot be mapped, for example because its position is unknown, resets the model.
-void {type.MFn(Ns | Name)}::handleCollectionChanged(QObject* qEvArgs)
+// The link to the collection, created on the thread of the model when rows or row signals
+// are first used. Null if it cannot be created.
+QDotNetCollectionSync *{type.MFn(Ns | Name | Private)}::collectionSync()
 {{
-    using Args = System::Collections::Specialized::NotifyCollectionChangedEventArgs;
-    if (auto *args = qobject_cast<Args*>(qEvArgs); args && applyCollectionChange(args))
-        return;
-    beginResetModel();
-    endResetModel();
-    Q_EMIT countChanged();
+    if (!sync && !syncFailed && q->isValid() && QThread::currentThread() == q->thread()) {{
+        try {{
+            sync = std::make_unique<QDotNetCollectionSync>(q, *q,
+                [](QAbstractItemModel *model) {{
+                    Q_EMIT static_cast<{type.MFn(Ns | Name)} *>(model)->countChanged();
+                }});
+        }} catch (const QDotNetException &e) {{
+            qWarning() << e.toString();
+            syncFailed = true;
+        }}
+    }}
+    return sync.get();
 }}
 
-// Applies a collection change as a model delta. Returns false if the change does not map to
-// one, positions are checked against the row count from before the change.
-bool {type.MFn(Ns | Name)}::applyCollectionChange(QObject* qEvArgs)
+int {type.MFn(Ns | Name | Private)}::mirrorCount()
 {{
-    using Args = System::Collections::Specialized::NotifyCollectionChangedEventArgs;
-    auto *args = static_cast<Args*>(qEvArgs);
-
-    // Counts the items in the NewItems or OldItems list of the event. The list is only read
-    // here, so a reference on the stack suffices; a wrapper object would outlive the event.
-    auto countItems = [args](const QString &listGetter) -> int {{
-        const auto list = args->method<QDotNetObject>(listGetter).invoke(*args);
-        if (!list.isValid())
-            return 0;
-        return list.method<qint32>(QStringLiteral(""get_Count"")).invoke(list);
-    }};
-
-    const int count = this->count();
-    switch (args->action()) {{
-    case System::Collections::Specialized::NotifyCollectionChangedAction::Add: {{
-        const int first = args->newStartingIndex();
-        const int added = countItems(QStringLiteral(""get_NewItems""));
-        if (added == 0)
-            return true;
-        if (first < 0 || first > count - added)
-            return false;
-        beginInsertRows(QModelIndex(), first, first + added - 1);
-        endInsertRows();
-        Q_EMIT countChanged();
-        return true;
-    }}
-    case System::Collections::Specialized::NotifyCollectionChangedAction::Remove: {{
-        const int first = args->oldStartingIndex();
-        const int removed = countItems(QStringLiteral(""get_OldItems""));
-        if (removed == 0)
-            return true;
-        const int before = count + removed;
-        if (first < 0 || first + removed > before)
-            return false;
-        // Qt expects the model to report the row count from before the removal until
-        // endRemoveRows(). See GenerateListAsModel.cs for a longer rationale.
-        d->rowCountOverride = before;
-        beginRemoveRows(QModelIndex(), first, first + removed - 1);
-        endRemoveRows();
-        d->rowCountOverride = -1;
-        Q_EMIT countChanged();
-        return true;
-    }}
-    case System::Collections::Specialized::NotifyCollectionChangedAction::Replace: {{
-        const int first = args->newStartingIndex();
-        const int replaced = countItems(QStringLiteral(""get_NewItems""));
-        if (replaced != countItems(QStringLiteral(""get_OldItems"")))
-            return false;
-        if (replaced == 0)
-            return true;
-        if (first < 0 || first + replaced > count)
-            return false;
-        Q_EMIT dataChanged(createIndex(first, 0), createIndex(first + replaced - 1, 0), {{}});
-        return true;
-    }}
-    case System::Collections::Specialized::NotifyCollectionChangedAction::Move: {{
-        const int first = args->oldStartingIndex();
-        const int target = args->newStartingIndex();
-        const int moved = countItems(QStringLiteral(""get_NewItems""));
-        if (moved == 0 || (first == target && first >= 0))
-            return true;
-        if (first < 0 || target < 0 || first + moved > count || target + moved > count)
-            return false;
-        // Qt expects the destination as it was before the move, so a block that moves down
-        // lands behind the items it passes.
-        const int destination = target > first ? target + moved : target;
-        if (!beginMoveRows(QModelIndex(), first, first + moved - 1, QModelIndex(), destination))
-            return false;
-        endMoveRows();
-        return true;
-    }}
-    case System::Collections::Specialized::NotifyCollectionChangedAction::Reset:
-    default:
-        return false;
-    }}
+    auto *link = collectionSync();
+    return link ? link->count() : 0;
 }}
+
+{itemType.MFn(Ns | Name | Arg)} {type.MFn(Ns | Name | Private)}::mirrorItem(qint32 row)
+{{ try {{
+    auto *link = collectionSync();
+    if (!link)
+        return {{}};
+    const QDotNetObject &mirror = link->mirror();
+    auto result = mirror.method(QStringLiteral(""get_Item""), fnMirrorItem).invoke(mirror, row);
+    return {itemResult};
+}} catch (const QDotNetException &e) {{
+    qWarning() << e.toString();
+    return {{}};
+}} }}
 {Blank}";
             return Ok;
         }

@@ -113,11 +113,16 @@ mutable QDotNetSafeMethod<void, {propType.MFn(Ns | Name)}> {prop.MFn(Set | Func)
             if (type.GetPlaceholder(MethodsImplementation) is not { } implementation)
                 return Error();
 
+            // QML reads the count of an observable list from its mirror, like the rows; see
+            // GenerateObservableAsModel.
+            var countFromMirror = prop.Name == "Count" && type.IsObservableList(out _)
+                && type.ExportAsSourceCode();
             implementation += $@"
 {(!prop.CanRead || isDelegateProp ? Wrap : $@"{Wrap}
 {propType.MFn(Ns | Name | Arg)} {type.MFn(Ns | Name)}::{prop.MFn(Get)}() const
 {{
-    return {prop.MFn(Get)}({(cacheTracksChanges ? "true" : "false")});
+    return {(countFromMirror ? "d->mirrorCount()"
+        : $"{prop.MFn(Get)}({(cacheTracksChanges ? "true" : "false")})")};
 }}
 
 {propType.MFn(Ns | Name | Arg)} {type.MFn(Ns | Name)}::{prop.MFn(Get)}(bool cached) const

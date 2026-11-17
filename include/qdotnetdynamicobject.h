@@ -4,6 +4,7 @@
 #pragma once
 
 #include "qdotnetarray.h"
+#include "qdotnetcollectionsync.h"
 #include "qdotnetconvert.h"
 #include "qdotnetevent.h"
 #include "qdotnetobject.h"
@@ -28,6 +29,7 @@
 #include <QMap>
 #include <QMetaObject>
 #include <QObject>
+#include <QPointer>
 #include <QQmlListProperty>
 #include <QQmlParserStatus>
 #include <QSet>
@@ -466,6 +468,8 @@ public:
 
         model = obj.model;
         obj.model = nullptr;
+        if (model && model->sync)
+            model->sync->setModel(this);
 
         qmlElement = obj.qmlElement;
         obj.qmlElement = nullptr;
@@ -1002,6 +1006,14 @@ private:
     {
         Q_DOTNET_PROFILE_FUNC();
 
+        // QML reads the count of an observable collection from its mirror, like the rows.
+        if (obj->model && obj->model->collectionModel.isValid()
+            && obj->model->collectionModel.isObservable && prop->name == QLatin1String("Count")
+            && prop->params[0].unmanagedType == UnmanagedType::I4) {
+            *reinterpret_cast<qint32 *>(args[0]) = obj->collectionRowCount();
+            return;
+        }
+
         if (!prop->propertyInfo.isValid()) {
             prop->propertyInfo = prop->declaringType->typeInfo.property(prop->name);
             if (!prop->propertyInfo.isValid()) {
@@ -1187,13 +1199,8 @@ private:
                     qDynObj->onModelDataChanged(modelChanged);
                     args = modelChanged.cast<QDotNetObject>();
                 } else if (name == "CollectionChanged") {
-                    if (args.type().isAssignableTo<QDotNetCollectionEvent>()) {
-                        auto collectionChanged = args.cast<QDotNetCollectionEvent>();
-                        qDynObj->handleCollectionChanged(&collectionChanged);
-                        args = collectionChanged.cast<QDotNetObject>();
-                    } else {
-                        qDynObj->handleCollectionChanged(nullptr);
-                    }
+                    if (!qDynObj->collectionChangedUnbound())
+                        return;
                 }
 
                 QObject *qEvArgs = QDotNetConvert::objectDispatch(args);
@@ -1231,89 +1238,67 @@ private:
         notifySignal.invoke(this);
     }
 
-    // Translates a collection change into the corresponding model delta, as generated source
-    // models do. The collection has already changed when the event arrives, so a change that
-    // cannot be mapped, for example because its position is unknown, resets the model.
-    void handleCollectionChanged(const QDotNetCollectionEvent *event)
+    // Once rows have been read, QDotNetCollectionSync reports the changes of the collection and
+    // of its count. Until then only the count has readers. Returns false if a slot of a model
+    // signal deleted this object.
+    bool collectionChangedUnbound()
     {
         Q_DOTNET_PROFILE_FUNC();
 
-        if (!model || !model->collectionModel.isValid() || !model->collectionModel.isObservable)
-            return;
-        if (event && applyCollectionChange(*event))
-            return;
-        beginResetModel();
-        endResetModel();
+        if (!model || !model->collectionModel.isValid() || !model->collectionModel.isObservable
+            || model->sync) {
+            return true;
+        }
+        const QPointer<QDotNetDynamicObject> alive = this;
+        // A link that failed is tried again on a change, not on every read; the reset makes
+        // views read the rows of the new link. The flag is cleared first, so that a change of
+        // the collection in a slot of modelAboutToBeReset does not start a second reset.
+        if (model->syncFailed) {
+            model->syncFailed = false;
+            beginResetModel();
+            if (!alive)
+                return false;
+            collectionSync();
+            endResetModel();
+            if (!alive)
+                return false;
+        }
         countChanged();
+        return !alive.isNull();
     }
 
-    // Applies a collection change as a model delta. Returns false if the change does not map to
-    // one, positions are checked against the row count from before the change.
-    bool applyCollectionChange(const QDotNetCollectionEvent &event)
+    // The link to an observable collection, created on the thread of the model when rows or
+    // row signals are first used. Null for other models, and if the link cannot be created.
+    QDotNetCollectionSync *collectionSync() const
     {
-        const int count = rowCount();
-        switch (event.action()) {
-        case CollectionAdd: {
-            const int first = event.newStartingIndex();
-            const int added = event.newItemCount();
-            if (added == 0)
-                return true;
-            if (first < 0 || first > count - added)
-                return false;
-            beginInsertRows(QModelIndex(), first, first + added - 1);
-            endInsertRows();
-            countChanged();
-            return true;
+        if (!model || !model->collectionModel.isValid() || !model->collectionModel.isObservable)
+            return nullptr;
+        if (!model->sync && !model->syncFailed && isValid()
+            && QThread::currentThread() == thread()) {
+            auto *self = const_cast<QDotNetDynamicObject *>(this);
+            try {
+                model->sync = std::make_unique<QDotNetCollectionSync>(self, *this,
+                    [](QAbstractItemModel *q) {
+                        static_cast<QDotNetDynamicObject *>(q)->countChanged();
+                    });
+            } catch (const QDotNetException &e) {
+                qWarning() << e.toString();
+                model->syncFailed = true;
+            }
         }
-        case CollectionRemove: {
-            const int first = event.oldStartingIndex();
-            const int removed = event.oldItemCount();
-            if (removed == 0)
-                return true;
-            const int before = count + removed;
-            if (first < 0 || first + removed > before)
-                return false;
-            // Qt expects the model to report the row count from before the removal until
-            // endRemoveRows().
-            model->rowCountOverride = before;
-            beginRemoveRows(QModelIndex(), first, first + removed - 1);
-            endRemoveRows();
-            model->rowCountOverride = -1;
-            countChanged();
-            return true;
+        return model->sync.get();
+    }
+
+    // Qt calls this on the thread that connects, which need not be the thread of the model.
+    void connectNotify(const QMetaMethod &signal) override
+    {
+        if (signal.enclosingMetaObject() == &QAbstractItemModel::staticMetaObject) {
+            if (QThread::currentThread() == thread())
+                collectionSync();
+            else
+                QMetaObject::invokeMethod(this, [this] { collectionSync(); }, Qt::QueuedConnection);
         }
-        case CollectionReplace: {
-            const int first = event.newStartingIndex();
-            const int replaced = event.newItemCount();
-            if (replaced != event.oldItemCount())
-                return false;
-            if (replaced == 0)
-                return true;
-            if (first < 0 || first + replaced > count)
-                return false;
-            Q_EMIT dataChanged(createIndex(first, 0), createIndex(first + replaced - 1, 0));
-            return true;
-        }
-        case CollectionMove: {
-            const int first = event.oldStartingIndex();
-            const int target = event.newStartingIndex();
-            const int moved = event.newItemCount();
-            if (moved == 0 || (first == target && first >= 0))
-                return true;
-            if (first < 0 || target < 0 || first + moved > count || target + moved > count)
-                return false;
-            // Qt expects the destination as it was before the move, so a block that moves down
-            // lands behind the items it passes.
-            const int destination = target > first ? target + moved : target;
-            if (!beginMoveRows(QModelIndex(), first, first + moved - 1, QModelIndex(), destination))
-                return false;
-            endMoveRows();
-            return true;
-        }
-        case CollectionReset:
-        default:
-            return false;
-        }
+        QAbstractItemModel::connectNotify(signal);
     }
 
     // ObservableCollection<T> raises PropertyChanged for its count, but implements that event
@@ -1339,6 +1324,12 @@ private:
         return createIndex(idx.row(), idx.column(), idx.internalId());
     }
 
+    int collectionRowCount() const
+    {
+        QDotNetCollectionSync *sync = collectionSync();
+        return sync ? sync->count() : 0;
+    }
+
     int rowCount(const QModelIndex &parent = QModelIndex()) const override
     {
         Q_DOTNET_PROFILE_FUNC();
@@ -1348,8 +1339,8 @@ private:
         if (model->collectionModel.isValid()) {
             if (parent.isValid())
                 return 0;
-            if (model->rowCountOverride >= 0)
-                return model->rowCountOverride;
+            if (model->collectionModel.isObservable)
+                return collectionRowCount();
             return method<int>(model->collectionModel.countMethod)();
         }
         if (!model->fnRowCount.isValid())
@@ -1583,6 +1574,11 @@ private:
         if (!model)
             return {};
         if (model->collectionModel.isValid()) {
+            const auto &cm = model->collectionModel;
+            // The rows of an observable collection come from its mirror.
+            QDotNetCollectionSync *sync = collectionSync();
+            if (cm.isObservable && !sync)
+                return {};
             if (!idx.isValid() || idx.row() < 0 || idx.row() >= rowCount())
                 return {};
 
@@ -1591,11 +1587,12 @@ private:
 
             // Collection item accessors can return value types. Invoke
             // through MethodInfo so the result is boxed into QDotNetRef.
-            const auto &cm = model->collectionModel;
-
             QDotNetObject item = nullptr;
             try {
-                item = model->collectionItemMethod.invoke(*this, cm.itemMethod, args);
+                item = sync
+                    ? model->collectionItemMethod.invoke(sync->mirror(),
+                        QStringLiteral("get_Item"), args)
+                    : model->collectionItemMethod.invoke(*this, cm.itemMethod, args);
             } catch (const QDotNetException &e) {
                 qWarning() << e.toString();
                 return {};
@@ -1930,7 +1927,8 @@ private:
     {
         CollectionModel collectionModel;
         QDotNetBoxedMethod collectionItemMethod;
-        int rowCountOverride = -1;
+        std::unique_ptr<QDotNetCollectionSync> sync;
+        bool syncFailed = false;
         QHash<int, QByteArray> roleNamesByIndex;
         QDotNetSafeMethod<int, QModelIndex> fnRowCount = nullptr;
         QDotNetSafeMethod<int, QModelIndex> fnColumnCount = nullptr;

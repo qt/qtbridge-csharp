@@ -32,6 +32,7 @@ namespace Test_Qt.Bridge.Project.Models.ModelFixtures
                     CopyQml(project, "TableModelRemoveRanges", "tst_modelremoveranges.qml");
                     CopyQml(project, "CachedProperty", "tst_cachedproperty.qml");
                     CopyQml(project, "ObservableModel", "tst_observablemodel.qml");
+                    CopyQml(project, "ObservableModel", "tst_failedlinklifetime.qml");
                     CopyQml(project, "ModelThread", "tst_modelthread.qml");
                 });
             } catch {
@@ -75,6 +76,10 @@ namespace Test_Qt.Bridge.Project.Models.ModelFixtures
         [TestMethod]
         public Task ObservableModels_Apply_Changes_As_Deltas()
             => RunQmlTestAsync("tst_observablemodel.qml");
+
+        [TestMethod]
+        public Task ObservableModels_Survive_Deletion_During_Link_Recovery()
+            => RunQmlTestAsync("tst_failedlinklifetime.qml");
 
         [TestMethod]
         public Task Models_Are_Changed_On_The_Gui_Thread_Only()
