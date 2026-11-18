@@ -156,7 +156,8 @@ the QML files in the project.
 
 To use the extension:
 
-1. Install the `Qt.Bridge.CSharp.vsix` package.
+1. Install the Qt Bridge for C# extension from the Visual Studio Marketplace (Extensions >
+   Manage Extensions).
 1. Restart Visual Studio if prompted.
 1. Create a new project using the Qt Bridge for C# project template, or add a QML file using the
    Qt Bridge item template.
