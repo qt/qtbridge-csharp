@@ -8,13 +8,15 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Qt.Bridge.CSharp.Build.Tasks;
-using Qt.Bridge.CSharp.VisualStudio.Core.QmlMetadata;
 
 namespace Test_Qt.Bridge.Project
 {
     [TestClass]
     public sealed class Test_QmlBuildMetadata
     {
+        // Written by the QtBridgeWriteQmlMetadataFile target.
+        private const string QmlMetadataFileName = "qtbridge-qml.ide.json";
+
         private const string ProgramCs =
             """
                 using System;
@@ -185,7 +187,7 @@ namespace Test_Qt.Bridge.Project
 
             var metadataPath = Directory
                 .EnumerateFiles(temp.ProjectDir,
-                    QmlMetadataReader.MetadataFileName, SearchOption.AllDirectories)
+                    QmlMetadataFileName, SearchOption.AllDirectories)
                 .Single();
 
             return new BuildArtifacts(

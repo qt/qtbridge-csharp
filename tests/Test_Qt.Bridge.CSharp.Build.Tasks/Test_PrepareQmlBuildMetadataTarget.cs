@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Security;
 using System.Text.Json;
 using Qt.Bridge.CSharp.Build.Tasks;
-using Qt.Bridge.CSharp.VisualStudio.Core.QmlMetadata;
 using Qt.Bridge.Utils;
 
 namespace Test_Qt.Bridge.CSharp.Build.Tasks
@@ -13,6 +12,9 @@ namespace Test_Qt.Bridge.CSharp.Build.Tasks
     [TestClass]
     public sealed class Test_PrepareQmlBuildMetadataTarget : TestBase
     {
+        // Written by the QtBridgeWriteQmlMetadataFile target.
+        private const string QmlMetadataFileName = "qtbridge-qml.ide.json";
+
         [TestMethod]
         public void QtBridgeBuild_InvokesQmllsMetadataPreparation()
         {
@@ -302,7 +304,7 @@ namespace Test_Qt.Bridge.CSharp.Build.Tasks
             var metadataPath = Directory
                 .EnumerateFiles(
                     Path.Combine(TempDirectory, "obj"),
-                    QmlMetadataReader.MetadataFileName,
+                    QmlMetadataFileName,
                     SearchOption.AllDirectories)
                 .Single();
             using var document = JsonDocument.Parse(File.ReadAllText(metadataPath));
