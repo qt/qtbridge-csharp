@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Text;
 
@@ -19,6 +20,20 @@ namespace CollectionsAndValues
             Console.WriteLine("CollectionsAndValues managed app ready");
             return 0;
         }
+    }
+
+    // Only has to compile: an array of a type that is not exported, and list items with a
+    // property named like a C++ keyword and one of a type that is not exported.
+    public sealed class GeneratedCodeFixture
+    {
+        public Type[] Types() => [typeof(int)];
+        public List<GeneratedCodeEntry> Entries { get; } = [new()];
+    }
+
+    public sealed class GeneratedCodeEntry
+    {
+        public string Default { get; set; } = "d";
+        public Type Kind { get; } = typeof(int);
     }
 
     public sealed class CollectionsFixture

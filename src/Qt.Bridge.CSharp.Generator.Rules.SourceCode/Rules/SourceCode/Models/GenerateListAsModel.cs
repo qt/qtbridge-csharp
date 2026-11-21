@@ -16,8 +16,41 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Models
         public override int Priority => base.Priority + 1;
 
         public override bool Matches(MemberInfo src)
-            => src is Type type && type.IsList(out _) && !type.IsObservableList(out _)
-            && type.ExportAsSourceCode();
+        {
+            return src is Type type && type.IsList(out var itemType)
+                && !type.IsObservableList(out _)
+                && type.ExportAsSourceCode() && HasItemAccessor(type, itemType);
+        }
+
+        // The model reads its rows through the exported item accessor: Get(int) for arrays, the
+        // indexer for lists. The accessor is not exported if its element type is excluded from
+        // export, as System.Type is, the type is then exported as a plain class.
+        private static bool HasItemAccessor(Type type, Type itemType)
+        {
+            // Without a dependency graph, as in tests of single rules, every member counts as
+            // exported.
+            if (SourceGraph is not { } graph)
+                return true;
+            // Only members in the graph have a generated accessor.
+            if (!graph.TryGetValue(type, out var members))
+                return false;
+            var isArray = ResolveListLike(type, itemType).Item2;
+            return members.Any(member => isArray
+                ? member is MethodInfo { Name: "Get" } method
+                    && method.GetParameters().Length == 1
+                : member is PropertyInfo { Name: "Item" } property
+                    && property.GetIndexParameters().Length == 1);
+        }
+
+        // Without a dependency graph, as in tests of single rules, every member counts as exported.
+        private static bool TryGetExportedMembers(Type type, out IEnumerable<MemberInfo> members)
+        {
+            members = null;
+            if (SourceGraph is not { } graph || !graph.TryGetValue(type, out var set))
+                return false;
+            members = set;
+            return true;
+        }
 
         public override Result Execute(MemberInfo src)
         {
@@ -42,6 +75,12 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Models
                     // Delegate properties expose an invoker rather than a readable Qt property.
                     .Where(p => !p.PropertyType.IsAssignableTo(TypeOf<Delegate>()))
                     .ToArray();
+                // A role reads the property through its generated getter, which exists only
+                // for exported properties, one of an excluded type has none.
+                if (TryGetExportedMembers(itemType, out var exported)) {
+                    var names = exported.OfType<PropertyInfo>().Select(p => p.Name).ToHashSet();
+                    typeProperties = [.. typeProperties.Where(p => names.Contains(p.Name))];
+                }
             }
 
             // Build role-name list from property names (camelCase), avoiding duplicates and
@@ -245,7 +284,9 @@ QVariant {type.MFn(Ns | Name)}::data(const QModelIndex &index, int role) const
                 // With guard: "it->" (checked for validity)
                 // Without guard: "{itemAccessor}(index.row())->" (direct access)
                 var getterTarget = needsGuard ? "it->" : $"{itemAccessor}(index.row())->";
-                var getterName = distinctRoleNames[roleIdx];
+                // The getter as GenerateProperty names it, e.g. default_() for Default, the
+                // role keeps the plain name.
+                var getterName = typeProperty.MFn(Get);
 
                 dataBranches.AppendLine($@"
     if (role == Qt::UserRole + {roleIdx + 1})

@@ -381,5 +381,61 @@ namespace Test_Qt.Bridge.CSharp.Generator
                 + "as a role: [Ignore] is not inherited.");
             Assert.Contains("\"displayName\"", cpp);
         }
+
+        [TestMethod]
+        public async Task ArrayOfExcludedElementType_IsNotExportedAsModel()
+        {
+            // System.Type is excluded from export, so Type[] has no Get(int) to read rows with.
+            const string source = """
+                using System;
+                namespace Test
+                {
+                    public class Foo
+                    {
+                        public Type[] Types() => [];
+                        public Foo[] Foos() => [];
+                    }
+                }
+                """;
+            using var result = await TestCodeGenerator.GenerateAsync([source],
+                defaultExportOptions: Qt.ExportAs.SourceCode,
+                ct: TestContext.CancellationTokenSource.Token);
+
+            Assert.IsTrue(result.Sink.Files.TryGetValue("source/hpp/system/array_type.h",
+                out var types), "Type[] must still be exported as a class.");
+            Assert.DoesNotContain("QAbstractListModel", types);
+            Assert.Contains("QAbstractListModel", result.Sink.Files["source/hpp/test/array_foo.h"]);
+        }
+
+        [TestMethod]
+        public async Task ItemRoles_UseGetterNamesOfExportedProperties()
+        {
+            const string source = """
+                using System;
+                using System.Collections.Generic;
+                namespace Test
+                {
+                    public class Item
+                    {
+                        public string Default { get; set; }
+                        public string Name { get; set; }
+                        public Type Kind { get; set; }
+                    }
+                    public class Items : List<Item> { }
+                }
+                """;
+            using var result = await TestCodeGenerator.GenerateAsync([source],
+                defaultExportOptions: Qt.ExportAs.SourceCode,
+                ct: TestContext.CancellationTokenSource.Token);
+            var implementation = result.Sink.Files["source/cpp/test/items.cpp"];
+
+            // A C++ keyword keeps its name as role and reads through the renamed getter.
+            Assert.Contains("\"default\"", implementation);
+            Assert.Contains("it->default_()", implementation);
+            Assert.Contains("it->name()", implementation);
+            // Kind has no getter, as System.Type is excluded from export.
+            Assert.DoesNotContain("\"kind\"", implementation);
+            Assert.DoesNotContain("it->kind()", implementation);
+        }
     }
 }
