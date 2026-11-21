@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "MTest_HotReload": {
+      "commandName": "Project",
+      "hotReloadEnabled": true
+    }
+  }
+}
