@@ -114,8 +114,13 @@ public:
             return false;
         }
 
-        setRuntimeProperty("STARTUP_HOOKS",
-            QDir(QCoreApplication::applicationDirPath()).filePath("Qt.DotNet.Adapter.dll"));
+        const auto startupHooksProperty = QStringLiteral("STARTUP_HOOKS");
+        auto startupHooks = QDir(QCoreApplication::applicationDirPath())
+            .filePath(QStringLiteral("Qt.DotNet.Adapter.dll"));
+        const auto existingHooks = runtimeProperty(startupHooksProperty);
+        if (!existingHooks.isEmpty())
+            startupHooks += QDir::listSeparator() + existingHooks;
+        setRuntimeProperty(startupHooksProperty, startupHooks);
 
         setRuntimeProperty("QT_DOTNET_RESOLVE_FN", QString("%1")
             .arg((qulonglong)(&fnLoadAssemblyAndGetFunctionPointer), 16, 16, QChar('0')));
@@ -200,7 +205,10 @@ public:
         if (!isLoaded())
             return {};
         const char_t *value = nullptr;
-        if (HOSTFN_FAILED(fnRuntimeProperty(hostContext, STR(name), &value))) {
+        const auto result = fnRuntimeProperty(hostContext, STR(name), &value);
+        if (result == static_cast<quint32>(HostPropertyNotFound))
+            return {};
+        if (HOSTFN_FAILED(result)) {
             qCritical() << "Error calling function: hostfxr_get_runtime_property_value";
             return {};
         }
