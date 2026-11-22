@@ -52,7 +52,8 @@ namespace Test_Qt.Bridge.Project.ExportModeParity
 
             AssertQTestExitCode(run.ExitCode, run.StdOut);
             Assert.IsEmpty(message.Fail);
-            foreach (var function in new[] { "properties", "methods", "signals", "enum" }) {
+            foreach (var function in new[] { "properties", "methods", "signals", "enum",
+                "unboundObjectProperty", "firstBindingAfterUnboundRead" }) {
                 Assert.Contains(
                     $"PASS   : Test_ExportModeParity::ExportModeParity::test_{function}()",
                     run.StdOut);

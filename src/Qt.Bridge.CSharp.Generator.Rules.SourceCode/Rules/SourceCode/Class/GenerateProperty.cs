@@ -41,6 +41,11 @@ namespace Qt.Bridge.CodeGeneration.Rules.SourceCode.Class
             var delegateReturnType = delegateInvoke?.ReturnType;
             var delegateArgs = delegateInvoke?.GetParameters() ?? [];
             var delegateInvokeName = $"invoke{prop.MFn(Src)}";
+            // Only PropertyChanged clears the cache, and only once something connects to a notify
+            // signal. Before that, reads go to .NET, after it, the cache serves only values read
+            // or written while subscribed.
+            var cacheTracksChanges = prop.CanRead && propType.IsObject() && !isDelegateProp
+                && prop.IsNotifiable() && type.GetEvent("PropertyChanged") != null;
             var delegateArgNames = delegateArgs.Select((_, i) => $"arg{i}").ToArray();
 
             ////////////////////////////////////////////////////////////////////////////////////////
@@ -100,7 +105,8 @@ mutable QDotNetSafeMethod<{propType.MFn(Ns | Name)}> {prop.MFn(Get | Func)} = nu
 mutable QDotNetSafeMethod<void, {propType.MFn(Ns | Name)}> {prop.MFn(Set | Func)} = nullptr;")}
 {(!prop.CanRead || !propType.IsObject() || isDelegateProp ? Wrap
 : $@"mutable {cacheDecl} cached{prop.MFn(Src)} {Wrap}
-    = QDotNetConvert::Object<{cacheType.MFn(Ns | Name)}>::null();")}";
+    = QDotNetConvert::Object<{cacheType.MFn(Ns | Name)}>::null();")}
+{(!cacheTracksChanges ? Wrap : $"mutable bool cached{prop.MFn(Src)}Tracked = false;")}";
 
             ////////////////////////////////////////////////////////////////////////////////////////
             //
@@ -111,16 +117,20 @@ mutable QDotNetSafeMethod<void, {propType.MFn(Ns | Name)}> {prop.MFn(Set | Func)
 {(!prop.CanRead || isDelegateProp ? Wrap : $@"{Wrap}
 {propType.MFn(Ns | Name | Arg)} {type.MFn(Ns | Name)}::{prop.MFn(Get)}() const
 {{
-    return {prop.MFn(Get)}({(prop.IsNotifiable() ? "true" : "false")});
+    return {prop.MFn(Get)}({(cacheTracksChanges ? "true" : "false")});
 }}
 
 {propType.MFn(Ns | Name | Arg)} {type.MFn(Ns | Name)}::{prop.MFn(Get)}(bool cached) const
 {{ try {{
-    {(!propType.IsObject() ? Wrap : $@"{Wrap}
-    if (cached && QDotNetConvert::Object<{cacheType.MFn(Ns | Name)}>::isValid(d->cached{prop.MFn(Src)}))
+    {(!cacheTracksChanges ? Wrap : $@"{Wrap}
+    const bool tracked = d->propertyChangedSubscribed.load(std::memory_order_acquire);
+    if (cached && tracked && d->cached{prop.MFn(Src)}Tracked
+        && QDotNetConvert::Object<{cacheType.MFn(Ns | Name)}>::isValid(d->cached{prop.MFn(Src)})) {{
         return QDotNetConvert::Object<{cacheType.MFn(Ns | Name)}>{Wrap}
-            ::toValue<{propType.MFn(Ns | Name | Arg)}>(d->cached{prop.MFn(Src)});")}
+            ::toValue<{propType.MFn(Ns | Name | Arg)}>(d->cached{prop.MFn(Src)});
+    }}")}
     auto result = method(""{prop.MFn(Src | Get)}"", d->{prop.MFn(Get | Func)}).invoke(*this);
+    {(!cacheTracksChanges ? Wrap : $"d->cached{prop.MFn(Src)}Tracked = tracked;")}
     return {(!propType.IsObject() ? Wrap : $@"{Wrap}
         QDotNetConvert::Object<{cacheType.MFn(Ns | Name)}>{Wrap}::{Wrap}
         toValue<{propType.MFn(Ns | Name | Arg)}>(d->cached{prop.MFn(Src)} = ")}{(
@@ -156,6 +166,8 @@ mutable QDotNetSafeMethod<void, {propType.MFn(Ns | Name)}> {prop.MFn(Set | Func)
 {(!prop.CanWrite ? Wrap : $@"{Wrap}
 void {type.MFn(Ns | Name)}::{prop.MFn(Set)}({(isDelegateProp ? "QJSValue" : propType.MFn(Ns | Name | Arg))} value)
 {{ try {{
+    {(!cacheTracksChanges ? Wrap : $@"{Wrap}
+    d->cached{prop.MFn(Src)}Tracked = d->propertyChangedSubscribed.load(std::memory_order_acquire);")}
     {(!prop.CanRead || !propType.IsObject() || isDelegateProp ? Wrap : $@"{Wrap}
     d->cached{prop.MFn(Src)} = {(propType.IsObject() ? "value" : "QVariant::fromValue(value)")};")}
     method(""{prop.MFn(Src | Set)}"", d->{prop.MFn(Set | Func)}).invoke(*this, {Wrap}
@@ -180,6 +192,7 @@ void {type.MFn(Ns | Name)}::{prop.MFn(Set)}({(isDelegateProp ? "QJSValue" : prop
 if (signalTag == ""PROPERTY_{prop.MFn(Src)}"") {{
     if (!d->{ev.MFn(Handler | Var)})
         d->{ev.MFn(Handler | Var)} = new {type.MFn(Name | Private)}::{ev.MFn(Handler)}(this, d);
+    d->propertyChangedSubscribed.store(true, std::memory_order_release);
     return;
 }}";
 

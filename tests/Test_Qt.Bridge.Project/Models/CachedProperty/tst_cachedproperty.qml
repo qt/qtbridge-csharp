@@ -46,9 +46,11 @@ Item {
             verify(references.objectRefCount() < withWrapper)
             freedMemory.overwrite()
 
-            // Reading again must return a live wrapper, not the deleted one.
-            verify(notifying.items !== null, "The collection property reads null")
-            compare(itemCount(), 2)
+            // Reading again must return a live wrapper, not the deleted one. Read once: until
+            // something connects to its notify signal, every read builds a wrapper of its own.
+            const items = notifying.items
+            verify(items !== null, "The collection property reads null")
+            compare(items.rowCount(), 2)
             compare(references.objectRefCount(), withWrapper)
         }
     }

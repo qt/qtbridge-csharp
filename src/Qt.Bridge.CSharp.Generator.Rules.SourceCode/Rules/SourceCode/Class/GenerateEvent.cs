@@ -56,13 +56,19 @@ EVENT_{ev.MFn(Src)} Q_SIGNAL void {ev.MFn(Signal)}(QObject *qEvArgs);
             privateIncludes += "#include <QDotNetSignal>";
             privateIncludes += "#include <object_dispatch.h>";
 
+            // Cached property values are only valid while PropertyChanged is subscribed.
+            var isPropertyChanged = ev.Name == "PropertyChanged";
+            if (isPropertyChanged)
+                privateIncludes += "#include <atomic>";
+
             ////////////////////////////////////////////////////////////////////////////////////////
             //
             if (type.GetPlaceholder(PrivateMemberDeclarations) is not { } privateMembers)
                 return Error();
             privateMembers += $@"
 Q_DOTNET_EVENT_HANDLER({ev.MFn(Src)}, {type.MFn(Name | Private)}) *{ev.MFn(Handler | Var)} {Wrap}
-    = nullptr;";
+    = nullptr;
+{(!isPropertyChanged ? Wrap : "std::atomic_bool propertyChangedSubscribed{ false };")}";
 
             ////////////////////////////////////////////////////////////////////////////////////////
             //
@@ -72,6 +78,7 @@ Q_DOTNET_EVENT_HANDLER({ev.MFn(Src)}, {type.MFn(Name | Private)}) *{ev.MFn(Handl
 if (signalTag == ""EVENT_{ev.MFn(Src)}"") {{
     if (!d->{ev.MFn(Handler | Var)})
         d->{ev.MFn(Handler | Var)} = new {type.MFn(Name | Private)}::{ev.MFn(Handler)}(this, d);
+    {(!isPropertyChanged ? Wrap : "d->propertyChangedSubscribed.store(true, std::memory_order_release);")}
     return;
 }}";
 

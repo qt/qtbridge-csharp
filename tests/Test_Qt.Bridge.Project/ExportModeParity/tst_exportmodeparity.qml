@@ -17,6 +17,15 @@ Item {
     SignalSpy { id: urlSpy; target: library; signalName: "urlChanged" }
     SignalSpy { id: deleteSpy; target: library; signalName: "delete_" }
 
+    Component { id: unboundShelf; Shelf {} }
+    Component {
+        id: shelfReader
+        QtObject {
+            required property Shelf shelf
+            readonly property string title: shelf.book.title
+        }
+    }
+
     TestCase {
         name: "ExportModeParity"
 
@@ -40,6 +49,31 @@ Item {
 
             library.x = 7
             compare(library.x, 7)
+        }
+
+        // Reads without a binding, so nothing connects to bookChanged.
+        function test_unboundObjectProperty() {
+            const shelf = unboundShelf.createObject(null)
+            verify(shelf !== null)
+            compare(shelf.book.title, "first")
+            shelf.replaceBook("second")
+            compare(shelf.book.title, "second")
+            shelf.destroy()
+        }
+
+        function test_firstBindingAfterUnboundRead() {
+            const shelf = unboundShelf.createObject(null)
+            verify(shelf !== null)
+            compare(shelf.book.title, "first")
+            shelf.replaceBook("second")
+            const reader = shelfReader.createObject(null, { shelf: shelf })
+            verify(reader !== null)
+            compare(reader.title, "second")
+            shelf.replaceBook("third")
+            compare(reader.title, "third")
+            compare(shelf.book.title, "third")
+            reader.destroy()
+            shelf.destroy()
         }
 
         function test_methods() {

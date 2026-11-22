@@ -66,6 +66,26 @@ namespace Test_QtQuickTest
         private void Notify(string name) => PropertyChanged?.Invoke(this, new(name));
     }
 
+    public sealed class Book
+    {
+        public string Title { get; set; } = "";
+    }
+
+    [QmlElement]
+    public sealed class Shelf : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        private Book book = new() { Title = "first" };
+        public Book Book
+        {
+            get => book;
+            set { book = value; PropertyChanged?.Invoke(this, new(nameof(Book))); }
+        }
+
+        public void ReplaceBook(string title) => Book = new Book { Title = title };
+    }
+
     internal class Program
     {
         static int Main(string[] args)
