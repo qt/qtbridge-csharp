@@ -30,9 +30,9 @@ namespace PrimesApp
             }
         }
 
-        public override int ItemCount() => Count;
+        protected override int ItemCount() => Count;
 
-        public override Prime Data(int idx)
+        protected override Prime Data(int idx)
         {
             if (idx < 0 || idx >= Count)
                 return null;

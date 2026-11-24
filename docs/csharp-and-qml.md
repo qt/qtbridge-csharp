@@ -145,8 +145,8 @@ public class NameList : ListModel<string>
         EndInsertItems();
     }
 
-    public override string Data(int index) => Names[index];
-    public override int ItemCount() => Names.Count;
+    protected override string Data(int index) => Names[index];
+    protected override int ItemCount() => Names.Count;
 }
 ```
 

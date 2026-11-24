@@ -16,7 +16,7 @@ namespace Tutorial
             EndInsertItems();
         }
 
-        public override string Data(int index)
+        protected override string Data(int index)
         {
             if (index < 0)
                 return null;
@@ -25,6 +25,6 @@ namespace Tutorial
             return Names[index];
         }
 
-        public override int ItemCount() => Names.Count;
+        protected override int ItemCount() => Names.Count;
     }
 }

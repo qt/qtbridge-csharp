@@ -27,8 +27,8 @@ namespace Test_Qt.Bridge.CSharp.Generator
         {
             private readonly List<string> items = items.ToList();
 
-            public override int ItemCount() => items.Count;
-            public override string Data(int index) => items[index];
+            protected override int ItemCount() => items.Count;
+            protected override string Data(int index) => items[index];
         }
 
         private sealed class EditableNameListModel(params string[] items)
@@ -36,8 +36,8 @@ namespace Test_Qt.Bridge.CSharp.Generator
         {
             private readonly List<string> items = items.ToList();
 
-            public override int ItemCount() => items.Count;
-            public override string Data(int index) => items[index];
+            protected override int ItemCount() => items.Count;
+            protected override string Data(int index) => items[index];
 
             protected override bool SetData(int index, string value)
             {
@@ -71,8 +71,8 @@ namespace Test_Qt.Bridge.CSharp.Generator
         {
             private readonly List<PersonItem> items = items.ToList();
 
-            public override int ItemCount() => items.Count;
-            public override PersonItem Data(int index) => items[index];
+            protected override int ItemCount() => items.Count;
+            protected override PersonItem Data(int index) => items[index];
 
             protected override bool SetData(int index, PersonItem value)
             {
@@ -212,8 +212,8 @@ namespace Test_Qt.Bridge.CSharp.Generator
                         new() { FirstName = "Linus" }
                     ];
 
-                    public override int ItemCount() => items.Count;
-                    public override PersonName Data(int index) => items[index];
+                    protected override int ItemCount() => items.Count;
+                    protected override PersonName Data(int index) => items[index];
                 }
             }
             """;
@@ -291,6 +291,35 @@ namespace Test_Qt.Bridge.CSharp.Generator
                 "Non-ignored override RoleNames must appear in the generated output.");
             Assert.DoesNotContain("canFetchMore", combined,
                 "Ignored override CanFetchMore must not appear in the generated output.");
+        }
+
+        [TestMethod]
+        public async Task ListModelItemAccessors_DoNotHideTheModelApiInQml()
+        {
+            using var source = await TestCodeGenerator.GenerateAsync(
+                [SourceWithListModelSubclass],
+                sourceRefs: [ApiAssembly, AdapterAssembly],
+                ct: TestContext.CancellationTokenSource.Token);
+            var header = source.Sink.Files["source/hpp/test/namelistmodel.h"];
+            Assert.DoesNotContain("data(qint32", header);
+            Assert.DoesNotContain("itemCount(", header);
+
+            using var metadata = await TestCodeGenerator.GenerateAsync(
+                [SourceWithListModelSubclass],
+                sourceRefs: [ApiAssembly, AdapterAssembly],
+                defaultExportOptions: Qt.ExportAs.Metadata,
+                ct: TestContext.CancellationTokenSource.Token);
+            using var json = System.Text.Json.JsonDocument.Parse(
+                metadata.Sink.Files[TestCodeGenerator.MetadataFileName]);
+            var type = json.RootElement.GetProperty("types").EnumerateArray().Single(type =>
+                type.GetProperty("dotNet").GetProperty("name").GetString() is "NameListModel"
+                    or "Test.NameListModel");
+            var methods = type.TryGetProperty("methods", out var list)
+                ? list.EnumerateArray()
+                    .Select(m => m.GetProperty("qt").GetProperty("name").GetString()).ToList()
+                : [];
+            CollectionAssert.DoesNotContain(methods, "data");
+            CollectionAssert.DoesNotContain(methods, "itemCount");
         }
 
         [TestMethod]

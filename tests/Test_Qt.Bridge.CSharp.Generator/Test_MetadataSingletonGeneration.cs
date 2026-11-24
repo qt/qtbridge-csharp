@@ -51,8 +51,8 @@ namespace Test_Qt.Bridge.CSharp.Generator
                     public sealed class ModelSingleton : ListModel<int>
                     {
                         public int Value { get; set; }
-                        public override int ItemCount() => 0;
-                        public override int Data(int index) => index;
+                        protected override int ItemCount() => 0;
+                        protected override int Data(int index) => index;
                     }
 
                     public sealed class Unattributed

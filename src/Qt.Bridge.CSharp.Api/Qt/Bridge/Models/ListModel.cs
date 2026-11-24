@@ -84,9 +84,9 @@ namespace Qt.Bridge.Models
     /// {
     ///     private List<string> Names { get; } = ["Ada", "Linus", "Grace"];
     ///
-    ///     public override int ItemCount() => Names.Count;
+    ///     protected override int ItemCount() => Names.Count;
     ///
-    ///     public override string Data(int index)
+    ///     protected override string Data(int index)
     ///     {
     ///         if (index < 0 || index >= Names.Count)
     ///             return null;
@@ -103,7 +103,7 @@ namespace Qt.Bridge.Models
         /// <summary>
         /// Returns the number of items in the list.
         /// </summary>
-        public abstract int ItemCount();
+        protected abstract int ItemCount();
 
         /// <summary>
         /// Returns the item at the specified row.
@@ -114,7 +114,7 @@ namespace Qt.Bridge.Models
         /// <see langword="null"/> for invalid rows when <typeparamref name="T"/> is a reference
         /// type.
         /// </remarks>
-        public abstract T Data(int index);
+        protected abstract T Data(int index);
 
         /// <summary>
         /// Updates the item at the specified row.
