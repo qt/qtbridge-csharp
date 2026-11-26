@@ -14,6 +14,7 @@ Window {
 
     // ViewModel for the ObservableCollection
     ObservablePrimes { id: vm }
+    onClosing: vm.stopProducing()
 
     // Button bar for triggering actions on the ViewModel
     Column {
@@ -64,6 +65,23 @@ Window {
             }
             Button {
                 text: "Reset"; onClicked: vm.reset()
+            }
+        }
+
+        // ObservableCollection changed from a background thread
+        Row {
+            spacing: 8
+            Text {
+                text: "Background thread:"
+                font.bold: true
+                verticalAlignment: Text.AlignVCenter
+                width: 140
+            }
+            Button {
+                text: "Start"; onClicked: vm.startProducing()
+            }
+            Button {
+                text: "Stop"; onClicked: vm.stopProducing()
             }
         }
     }
