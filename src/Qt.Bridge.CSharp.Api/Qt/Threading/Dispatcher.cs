@@ -27,6 +27,14 @@ namespace Qt.Threading
     /// from another thread throws <see cref="OperationCanceledException"/>. <c>Invoke</c> on
     /// the UI thread queues nothing and runs in any case.
     /// </para>
+    /// <para>
+    /// The UI thread has a <see cref="SynchronizationContext"/> that posts to this dispatcher.
+    /// An await on the UI thread, <see cref="Progress{T}"/> created there and
+    /// <see cref="TaskScheduler.FromCurrentSynchronizationContext"/> therefore continue on the UI
+    /// thread; code after ConfigureAwait(false) and in Task.Run does not. After the dispatcher
+    /// stops, pending continuations are dropped. A task that <c>InvokeAsync</c> returns for an
+    /// async function that has not finished by then is canceled.
+    /// </para>
     /// </remarks>
     public sealed class Dispatcher
     {
@@ -142,22 +150,64 @@ namespace Qt.Threading
         /// Starts <paramref name="func"/> on the UI thread and returns a task that completes
         /// with the task that it returns.
         /// </summary>
-        /// <remarks><inheritdoc cref="InvokeAsync(Action)" path="/remarks"/></remarks>
+        /// <remarks>
+        /// <inheritdoc cref="InvokeAsync(Action)" path="/remarks"/> The task is also canceled if
+        /// the QML engine quits before <paramref name="func"/> has finished. This cancels the
+        /// dispatcher's completion task, not the function's underlying I/O. Use this overload
+        /// rather than passing an async lambda to <see cref="Post"/>, which takes an Action.
+        /// </remarks>
         public Task InvokeAsync(Func<Task> func)
         {
             ArgumentNullException.ThrowIfNull(func);
-            return InvokeAsync<Task>(func).Unwrap();
+            return Start(func, _ => true);
         }
 
         /// <summary>
         /// Starts <paramref name="func"/> on the UI thread and returns a task with the result
         /// of the task that it returns.
         /// </summary>
-        /// <remarks><inheritdoc cref="InvokeAsync(Action)" path="/remarks"/></remarks>
+        /// <remarks><inheritdoc cref="InvokeAsync(Func{Task})" path="/remarks"/></remarks>
         public Task<TResult> InvokeAsync<TResult>(Func<Task<TResult>> func)
         {
             ArgumentNullException.ThrowIfNull(func);
-            return InvokeAsync<Task<TResult>>(func).Unwrap();
+            return Start(func, task => task.Result);
+        }
+
+        // Starts func on the Qt GUI thread and completes with the task that it returns. The
+        // completion follows that task synchronously: work that the remaining callbacks of a
+        // stopping dispatcher finish completes, and work still pending after them is canceled.
+        private static Task<TResult> Start<TTask, TResult>(Func<TTask> func,
+            Func<TTask, TResult> result) where TTask : Task
+        {
+            var completion = new TaskCompletionSource<TResult>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            var stopping = MainThreadDispatcher.Stopping.Register(() =>
+                completion.TrySetCanceled());
+            var queued = MainThreadDispatcher.Post(() =>
+            {
+                TTask task;
+                try {
+                    task = func()
+                        ?? throw new InvalidOperationException("The function returned no task.");
+                } catch (Exception exception) {
+                    completion.TrySetException(exception);
+                    return;
+                }
+                task.ContinueWith(finished =>
+                {
+                    if (finished.IsFaulted)
+                        completion.TrySetException(finished.Exception.InnerExceptions);
+                    else if (finished.IsCanceled)
+                        completion.TrySetCanceled();
+                    else
+                        completion.TrySetResult(result(task));
+                }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously,
+                    TaskScheduler.Default);
+            });
+            if (!queued)
+                completion.TrySetCanceled();
+            completion.Task.ContinueWith(_ => stopping.Dispose(), TaskScheduler.Default);
+            return completion.Task;
         }
     }
 }

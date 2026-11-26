@@ -343,6 +343,7 @@ namespace Qt.Bridge.Models
         /// <inheritdoc/>
         public sealed override bool SetData(ModelIndex index, object value, int role)
         {
+            VerifyAccess();
             if (IsReadOnly || !TryGetNode(index, out var node))
                 return false;
 
@@ -378,16 +379,19 @@ namespace Qt.Bridge.Models
 
             try {
                 property.SetValue(node, value);
-                DataChanged(index, index);
-                return true;
             } catch (Exception) {
                 return false;
             }
+            DataChanged(index, index);
+            return true;
         }
 
         /// <inheritdoc/>
-        public sealed override bool ClearItemData(ModelIndex index) =>
-            TryGetNode(index, out var node) && ClearNodeData(node);
+        public sealed override bool ClearItemData(ModelIndex index)
+        {
+            VerifyAccess();
+            return TryGetNode(index, out var node) && ClearNodeData(node);
+        }
 
         /// <summary> Notifies that the data for <paramref name="node"/> changed. </summary>
         protected void DataChanged(T node)

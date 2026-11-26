@@ -597,11 +597,7 @@ namespace Test_Qt.Bridge.CSharp.Generator
         {
             var model = new TreeModel<FolderNode>();
             List<Model.EventAction> actions = [];
-            model.ModelChanged += (_, args) =>
-            {
-                actions.Add(args.Action);
-                args.Synchronized = true;
-            };
+            model.ModelChanged += (_, args) => actions.Add(args.Action);
 
             var root = model.AddRoot(new FolderNode("Root"));
             var child = model.AddChild(root, new FolderNode("Child"));

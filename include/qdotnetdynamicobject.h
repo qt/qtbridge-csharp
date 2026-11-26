@@ -1861,7 +1861,6 @@ private:
             case QDotNetModelAction::NoAction:
                 break;
             }
-            args.setSynchronized(true);
         });
     }
 

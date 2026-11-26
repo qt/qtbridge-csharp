@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR LGPL-3.0-only
 
 using Qt.DotNet;
-using Qt.Quick;
+using Qt.Threading;
 using Qt.Bridge.Mime;
 
 namespace Qt.Bridge.Models
@@ -45,8 +45,6 @@ namespace Qt.Bridge.Models
         public int[] Roles { get; init; }
         [Enable]
         public int Orientation { get; init; }
-        [Enable]
-        public bool Synchronized { get; set; } = false;
     }
 
     /// <summary>
@@ -77,6 +75,16 @@ namespace Qt.Bridge.Models
     /// Once a <c>Begin*</c> helper has been called successfully, the matching <c>End*</c> helper
     /// must also be called. This is part of the base class contract and should usually be enforced
     /// with a <c>try</c>/<c>finally</c> block around the model modification.
+    /// </para>
+    /// <para>
+    /// QML reads a model on the UI thread at any time. Once QML uses a model, change it on that
+    /// thread only: the <c>Begin*</c>, <c>End*</c> and <c>*Changed</c> methods throw
+    /// <see cref="InvalidOperationException"/> on any other thread. Methods that QML calls run on
+    /// the UI thread, and so does the code after an <c>await</c> in them. <c>Main</c>, tasks and
+    /// timers do not; from there, change the model through <see cref="Dispatcher.UIThread"/>.
+    /// Call <see cref="VerifyAccess"/> at the start of custom mutation methods. A check in
+    /// <c>DataChanged</c> cannot prevent an edit that your code has already made. Keep the data
+    /// change and its matching notifications together, without awaiting between Begin and End.
     /// </para>
     /// <![CDATA[
     /// ```csharp
@@ -450,41 +458,29 @@ namespace Qt.Bridge.Models
         [Enable]
         public event EventHandler<ModelChangeEventArgs> ModelChanged;
 
-        private enum Sync { None, Enter, Exit }
-
-        private bool EventSync(ModelChangeEventArgs args)
+        /// <summary>
+        /// Throws if this model has change subscribers and the caller is not on the UI thread.
+        /// </summary>
+        /// <remarks>
+        /// Call this before changing backing data in custom mutation methods. A model without
+        /// subscribers can be filled on a worker before it is handed to QML.
+        /// </remarks>
+        /// <exception cref="InvalidOperationException">The caller is on another thread.</exception>
+        protected void VerifyAccess()
         {
-            if (args.Synchronized)
-                return true;
-            Qml.ProcessEvents();
-            return args.Synchronized;
-        }
-
-        private bool EnterCriticalSection()
-        {
-            if (Monitor.TryEnter(CriticalSection))
-                return true;
-            Qml.ProcessEvents();
-            return Monitor.TryEnter(CriticalSection);
-        }
-
-        private void OnModelChanged(Sync sync, ModelChangeEventArgs args)
-        {
-            if (sync == Sync.Enter)
-                SpinWait.SpinUntil(EnterCriticalSection);
-            try {
-                if (ModelChanged != null) {
-                    ModelChanged.Invoke(this, args);
-                    if (sync != Sync.None)
-                        SpinWait.SpinUntil(() => EventSync(args));
-                }
-            } finally {
-                if (sync == Sync.Exit)
-                    Monitor.Exit(CriticalSection);
+            if (ModelChanged != null && !Dispatcher.UIThread.CheckAccess()) {
+                throw new InvalidOperationException(Dispatcher.WrongThreadMessage
+                    + " Change a model that QML uses through Dispatcher.UIThread.");
             }
         }
 
-        private readonly object CriticalSection = new();
+        private void OnModelChanged(ModelChangeEventArgs args)
+        {
+            if (ModelChanged is not { } modelChanged)
+                return;
+            VerifyAccess();
+            modelChanged.Invoke(this, args);
+        }
 
         /// <summary>
         /// Notifies that columns are about to be inserted under the specified parent.
@@ -499,7 +495,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         protected void BeginInsertColumns(ModelIndex parent, int first, int last)
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginInsertColumns,
                 Parent = parent,
@@ -514,7 +510,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndInsertColumns()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndInsertColumns
             });
@@ -527,7 +523,7 @@ namespace Qt.Bridge.Models
             ModelIndex sourceParent, int sourceFirst, int sourceLast,
             ModelIndex destinationParent, int destinationChild)
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginMoveColumns,
                 Parent = sourceParent,
@@ -544,7 +540,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndMoveColumns()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndMoveColumns
             });
@@ -563,7 +559,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         protected void BeginRemoveColumns(ModelIndex parent, int first, int last)
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginRemoveColumns,
                 Parent = parent,
@@ -578,7 +574,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndRemoveColumns()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndRemoveColumns
             });
@@ -596,7 +592,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         protected void BeginInsertRows(ModelIndex parent, int first, int last)
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginInsertRows,
                 Parent = parent,
@@ -611,7 +607,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndInsertRows()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndInsertRows
             });
@@ -623,7 +619,7 @@ namespace Qt.Bridge.Models
         protected void BeginMoveRows(ModelIndex sourceParent, int sourceFirst, int sourceLast,
             ModelIndex destinationParent, int destinationChild)
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginMoveRows,
                 Parent = sourceParent,
@@ -640,7 +636,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndMoveRows()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndMoveRows
             });
@@ -658,7 +654,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         protected void BeginRemoveRows(ModelIndex parent, int first, int last)
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginRemoveRows,
                 Parent = parent,
@@ -673,7 +669,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndRemoveRows()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndRemoveRows
             });
@@ -689,7 +685,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         protected void BeginResetModel()
         {
-            OnModelChanged(Sync.Enter, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.BeginResetModel
             });
@@ -700,7 +696,7 @@ namespace Qt.Bridge.Models
         /// </summary>
         protected void EndResetModel()
         {
-            OnModelChanged(Sync.Exit, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.EndResetModel
             });
@@ -720,7 +716,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         protected void DataChanged(ModelIndex topLeft, ModelIndex bottomRight, int[] roles = null)
         {
-            OnModelChanged(Sync.None, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.DataChanged,
                 TopLeft = topLeft,
@@ -740,7 +736,7 @@ namespace Qt.Bridge.Models
         /// <param name="last">The inclusive last changed section index.</param>
         protected void HeaderDataChanged(int orientation, int first, int last)
         {
-            OnModelChanged(Sync.None, new()
+            OnModelChanged(new()
             {
                 Action = EventAction.HeaderDataChanged,
                 Orientation = orientation,

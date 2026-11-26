@@ -93,11 +93,12 @@ namespace Qt.DotNet
 
         /// <summary>
         /// Makes the calling thread the Qt GUI thread for <see cref="IsMainThread"/> and
-        /// <see cref="MainThreadDispatcher"/>.
+        /// <see cref="MainThreadDispatcher"/>. Code that awaits on this thread continues on it.
         /// </summary>
         public static void SetMainThread()
         {
             MainThread = Thread.CurrentThread;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
         }
 
         /// <summary> True if on the Qt GUI thread; false otherwise. </summary>

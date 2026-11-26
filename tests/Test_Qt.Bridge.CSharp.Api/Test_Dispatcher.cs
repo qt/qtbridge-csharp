@@ -5,6 +5,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Qt.DotNet;
 using Qt.Threading;
@@ -27,6 +28,8 @@ namespace Test_Qt.Bridge.CSharp.Api
                     = () => events.Add(MainThreadDispatcher.ProcessPendingCallbacks);
                 thread = new Thread(() =>
                 {
+                    SynchronizationContext.SetSynchronizationContext(
+                        new DispatcherSynchronizationContext());
                     foreach (var next in events.GetConsumingEnumerable())
                         next();
                 });
@@ -166,6 +169,65 @@ namespace Test_Qt.Bridge.CSharp.Api
             });
 
             Assert.IsTrue(ran);
+        }
+
+        [TestMethod]
+        public async Task AsyncWork_ContinuesOnTheGuiThread()
+        {
+            using var gui = new GuiThread();
+            var ui = Dispatcher.UIThread;
+
+            var onGui = await ui.InvokeAsync(async () =>
+            {
+                await Task.Delay(10);
+                return ui.CheckAccess();
+            });
+
+            Assert.IsTrue(onGui);
+        }
+
+        // The work awaits when the dispatcher stops; its continuation has no thread to run on.
+        [TestMethod]
+        public void AfterStop_StartedAsyncWorkIsCanceled()
+        {
+            using var gui = new GuiThread();
+            var ui = Dispatcher.UIThread;
+            var resume = new TaskCompletionSource();
+            var resumed = false;
+
+            var work = ui.InvokeAsync(async () =>
+            {
+                await resume.Task;
+                resumed = true;
+            });
+            gui.Flush();
+            gui.Run(MainThreadDispatcher.Stop);
+            resume.SetResult();
+
+            Assert.IsTrue(SpinWait.SpinUntil(() => work.IsCompleted, 5000));
+            Assert.IsTrue(work.IsCanceled);
+            Assert.IsFalse(resumed);
+        }
+
+        // A continuation queued before Stop() runs in it, and its work completes. One that
+        // would be queued while Stop() runs is dropped, like any later work.
+        [TestMethod]
+        public void Stop_CompletesAsyncWorkWhoseContinuationIsQueued()
+        {
+            using var gui = new GuiThread();
+            var ui = Dispatcher.UIThread;
+            var resume = new TaskCompletionSource();
+
+            var work = ui.InvokeAsync(async () => await resume.Task);
+            gui.Flush();
+            gui.Run(() =>
+            {
+                resume.SetResult();
+                MainThreadDispatcher.Stop();
+            });
+
+            Assert.IsTrue(SpinWait.SpinUntil(() => work.IsCompleted, 5000));
+            Assert.IsTrue(work.IsCompletedSuccessfully);
         }
 
         [TestMethod]

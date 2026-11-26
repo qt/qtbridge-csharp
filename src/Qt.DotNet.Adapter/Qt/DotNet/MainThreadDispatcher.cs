@@ -23,6 +23,7 @@ namespace Qt.DotNet
         private static readonly Queue<Action> Queue = new();
         private static bool _callbackProcessingScheduled;
         private static bool _stopped;
+        private static CancellationTokenSource _stopping = new();
 
         private static void PostCallbackProcessing() => Adapter.QQmlEngine().PostDispatch();
 
@@ -37,8 +38,22 @@ namespace Qt.DotNet
                 Queue.Clear();
                 _callbackProcessingScheduled = false;
                 _stopped = false;
+                _stopping = new CancellationTokenSource();
             }
             SchedulePendingCallbacks = PostCallbackProcessing;
+        }
+
+        /// <summary>
+        /// Canceled by <see cref="Stop"/> once the callbacks still queued have run. Async work
+        /// that would continue on the GUI thread cannot complete after that.
+        /// </summary>
+        public static CancellationToken Stopping
+        {
+            get
+            {
+                lock (Sync)
+                    return _stopping.Token;
+            }
         }
 
         /// <summary> False if no thread has been set as the GUI thread. </summary>
@@ -160,10 +175,14 @@ namespace Qt.DotNet
         /// </summary>
         public static void Stop()
         {
-            lock (Sync)
+            CancellationTokenSource source;
+            lock (Sync) {
                 _stopped = true;
+                source = _stopping;
+            }
             while (TryTake(out var callback))
                 Run(callback);
+            source.Cancel();
         }
 
         private static bool TryTake(out Action callback)

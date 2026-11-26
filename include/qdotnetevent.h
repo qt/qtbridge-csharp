@@ -175,16 +175,6 @@ public:
                 method("get_Orientation", fnGetOrientation).invoke(*this));
     }
 
-    Q_PROPERTY(bool synchronized READ synchronized WRITE setSynchronized)
-    bool synchronized() const
-    {
-        return method("get_Synchronized", fnGetSynchronized).invoke(*this);
-    }
-    void setSynchronized(bool value)
-    {
-        method("set_Synchronized", fnSetSynchronized).invoke(*this, value);
-    }
-
 private:
     mutable QDotNetFunction<QDotNetModelAction> fnGetAction = nullptr;
     mutable QDotNetFunction<QModelIndex> fnGetParent = nullptr;
@@ -196,6 +186,4 @@ private:
     mutable QDotNetFunction<QModelIndex> fnGetBottomRight = nullptr;
     mutable QDotNetFunction<QDotNetArray<int>> fnGetRoles = nullptr;
     mutable QDotNetFunction<qint32> fnGetOrientation = nullptr;
-    mutable QDotNetFunction<bool> fnGetSynchronized = nullptr;
-    mutable QDotNetFunction<void, bool> fnSetSynchronized = nullptr;
 };

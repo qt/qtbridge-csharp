@@ -32,6 +32,7 @@ namespace Test_Qt.Bridge.Project.Models.ModelFixtures
                     CopyQml(project, "TableModelRemoveRanges", "tst_modelremoveranges.qml");
                     CopyQml(project, "CachedProperty", "tst_cachedproperty.qml");
                     CopyQml(project, "ObservableModel", "tst_observablemodel.qml");
+                    CopyQml(project, "ModelThread", "tst_modelthread.qml");
                 });
             } catch {
                 sharedProject.Dispose();
@@ -74,6 +75,10 @@ namespace Test_Qt.Bridge.Project.Models.ModelFixtures
         [TestMethod]
         public Task ObservableModels_Apply_Changes_As_Deltas()
             => RunQmlTestAsync("tst_observablemodel.qml");
+
+        [TestMethod]
+        public Task Models_Are_Changed_On_The_Gui_Thread_Only()
+            => RunQmlTestAsync("tst_modelthread.qml");
 
         private static void CopyQml(TempProject project, string fixture, string fileName)
         {

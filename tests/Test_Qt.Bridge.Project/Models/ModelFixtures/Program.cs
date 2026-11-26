@@ -313,6 +313,92 @@ namespace Test_QtQuickTest
         public SourceScriptedPeople Scripted { get; } = [];
     }
 
+    // A list model whose changes are requested from different threads.
+    public abstract class ThreadedNamesBase : ListModel<string>
+    {
+        private readonly List<string> names = [];
+
+        protected override string Data(int index) =>
+            index >= 0 && index < names.Count ? names[index] : null;
+
+        protected override int ItemCount() => names.Count;
+
+        protected abstract ThreadedNamesBase Create();
+
+        private void Add(string name)
+        {
+            BeginInsertItems(names.Count, names.Count);
+            try {
+                names.Add(name);
+            } finally {
+                EndInsertItems();
+            }
+        }
+
+        public void Clear()
+        {
+            if (names.Count == 0)
+                return;
+            BeginRemoveItems(0, names.Count - 1);
+            try {
+                names.Clear();
+            } finally {
+                EndRemoveItems();
+            }
+        }
+
+        // Returns the type name of the exception that the change throws on a worker thread.
+        public string AddOnWorker()
+        {
+            return Task.Run(() => {
+                try {
+                    Add("worker");
+                    return "";
+                } catch (Exception exception) {
+                    return exception.GetType().Name;
+                }
+            }).GetAwaiter().GetResult();
+        }
+
+        public void AddThroughInvoke()
+        {
+            Task.Run(() => {
+                Dispatcher.UIThread.Invoke(() => Add("invoked"));
+                _ = Dispatcher.UIThread.InvokeAsync(() => Add("queued"));
+            });
+        }
+
+        // An async method is not exported, so QML calls this one.
+        public void AddAfterAwait() => _ = AddAfterDelayAsync();
+
+        private async Task AddAfterDelayAsync()
+        {
+            await Task.Delay(10);
+            Add("awaited");
+        }
+
+        public ThreadedNamesBase FilledOnWorker()
+        {
+            return Task.Run(() => {
+                var model = Create();
+                model.Add("early");
+                return model;
+            }).GetAwaiter().GetResult();
+        }
+    }
+
+    [Qt.Export(Options = Qt.ExportAs.Metadata)]
+    public sealed class ThreadedNames : ThreadedNamesBase
+    {
+        protected override ThreadedNamesBase Create() => new ThreadedNames();
+    }
+
+    [Qt.Export(Options = Qt.ExportAs.SourceCode)]
+    public sealed class SourceThreadedNames : ThreadedNamesBase
+    {
+        protected override ThreadedNamesBase Create() => new SourceThreadedNames();
+    }
+
     internal class Program
     {
         private static int Main(string[] args)

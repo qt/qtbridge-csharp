@@ -251,7 +251,6 @@ QObject::connect(q, &{type.MFn(Ns | Name)}::modelChanged, [q](QObject *evObj)
         case {typeof(Model.EventAction).MFn(Ns | Name)}::NoAction:
             break;
         }}
-        args->setSynchronized(true);
     }}
 }});
 ";

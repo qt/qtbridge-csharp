@@ -307,6 +307,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         public sealed override bool SetData(ModelIndex index, object value, int role)
         {
+            VerifyAccess();
             if (IsReadOnly)
                 return false;
             if (index is not { IsValid: true } || index.Row < 0 || Data(index.Row) is not { } item)
@@ -338,11 +339,11 @@ namespace Qt.Bridge.Models
 
             try {
                 prop.SetValue(item, value);
-                DataChanged(index, index);
-                return true;
             } catch (Exception) {
                 return false;
             }
+            DataChanged(index, index);
+            return true;
         }
 
         /// <summary>
@@ -354,6 +355,7 @@ namespace Qt.Bridge.Models
         /// </remarks>
         public sealed override bool ClearItemData(ModelIndex index)
         {
+            VerifyAccess();
             if (index is not { IsValid: true } || index.Row < 0)
                 return false;
             return ClearItemData(index.Row);
