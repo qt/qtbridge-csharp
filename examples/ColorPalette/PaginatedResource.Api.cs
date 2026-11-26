@@ -22,6 +22,7 @@ namespace ColorPalette
         internal override void ResetConnection()
         {
             _ResourceApi = null;
+            ++refreshCount;
         }
 
         internal interface IResourceApi

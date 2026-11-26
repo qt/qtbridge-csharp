@@ -30,41 +30,58 @@ namespace ColorPalette
 
         public bool LoggedIn => _User != null;
 
-        public void Login(string email, string password)
+        // Login() and Logout() can overlap; only the response of the last call is applied, and
+        // none once the connection has changed.
+        private int requestCount;
+
+        // QML calls Login() and Logout() on the UI thread, and the awaits continue there.
+        public void Login(string email, string password) => _ = LoginAsync(email, password);
+
+        public void Logout() => _ = LogoutAsync();
+
+        private async Task LoginAsync(string email, string password)
         {
             if (LoginApi == null) {
                 ErrorMsg("Service not ready");
                 return;
             }
+            var request = ++requestCount;
             try {
-                var response = Task.Run(() => LoginApi.LoginAsync(LoginPath, new()
+                var response = await LoginApi.LoginAsync(LoginPath, new()
                 {
                     Email = email,
                     Password = password,
-                }
-                )).Result;
+                });
+                if (request != requestCount)
+                    return;
                 Service.AuthToken = response.Token;
                 User = email;
             } catch (Exception e) {
+                if (request != requestCount)
+                    return;
                 ErrorMsg($"Login request failed: {e.Message}");
             }
         }
 
-        public void Logout()
+        private async Task LogoutAsync()
         {
             if (LoginApi == null) {
                 ErrorMsg("Service not ready");
                 return;
             }
+            var request = ++requestCount;
             try {
-                var response = Task.Run(() => LoginApi.LogoutAsync(LogoutPath, new()
+                await LoginApi.LogoutAsync(LogoutPath, new()
                 {
                     Email = User,
-                }
-                )).Result;
+                });
+                if (request != requestCount)
+                    return;
                 Service.AuthToken = null;
                 User = null;
             } catch (Exception e) {
+                if (request != requestCount)
+                    return;
                 ErrorMsg($"Logout request failed: {e.Message}");
             }
         }
@@ -81,6 +98,7 @@ namespace ColorPalette
         internal override void ResetConnection()
         {
             _LoginApi = null;
+            ++requestCount;
         }
 
         internal interface ILoginApi

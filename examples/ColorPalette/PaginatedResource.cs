@@ -27,14 +27,23 @@ namespace ColorPalette
 
         public int Pages { get; private set; } = 0;
 
-        public void RefreshCurrentPage()
+        // Only the last refresh applies its response, and none once the connection has changed.
+        private int refreshCount;
+
+        // QML calls the public methods on the UI thread, and the awaits continue there.
+        public void RefreshCurrentPage() => _ = RefreshCurrentPageAsync();
+
+        private async Task RefreshCurrentPageAsync()
         {
             if (ResourceApi == null) {
                 ErrorMsg("Service not ready");
                 return;
             }
+            var refresh = ++refreshCount;
             try {
-                var response = Task.Run(() => ResourceApi.RefreshAsync(Path, Page)).Result;
+                var response = await ResourceApi.RefreshAsync(Path, Page);
+                if (refresh != refreshCount)
+                    return; // A later refresh replaces this one.
                 Pages = response.TotalPages;
                 _Page = response.CurrentPage;
                 RefreshData(response.Data);
@@ -42,6 +51,8 @@ namespace ColorPalette
                 PropertyChanged?.Invoke(this, new(nameof(Page)));
                 PropertyChanged?.Invoke(this, new(nameof(Data)));
             } catch (Exception e) {
+                if (refresh != refreshCount)
+                    return;
                 HandleRequestException(e, apiException =>
                 {
                     if (Page != 1) {
@@ -62,61 +73,31 @@ namespace ColorPalette
             }
         }
 
-        public void Add(ResourceData resource)
-        {
-            if (ResourceApi == null) {
-                ErrorMsg("Service not ready");
-                return;
-            }
-            try {
-                _ = Task.Run(() => ResourceApi
-                    .AddAsync(Path, resource))
-                    .Result;
-                RefreshCurrentPage();
-            } catch (Exception e) {
-                HandleRequestException(e, apiException =>
-                {
-                    ErrorMsg($"Add failed: {apiException.Message}");
-                });
-            }
-        }
+        public void Add(ResourceData resource) =>
+            _ = ChangeAsync("Add", api => api.AddAsync(Path, resource));
 
-        public void Update(int resourceId, ResourceData resource)
-        {
-            if (ResourceApi == null) {
-                ErrorMsg("Service not ready");
-                return;
-            }
-            try {
-                _ = Task.Run(() => ResourceApi
-                    .UpdateAsync(Path, resourceId, resource))
-                    .Result;
-                RefreshCurrentPage();
-            } catch (Exception e) {
-                HandleRequestException(e, apiException =>
-                {
-                    ErrorMsg($"Update failed: {apiException.Message}");
-                });
-            }
-        }
+        public void Update(int resourceId, ResourceData resource) =>
+            _ = ChangeAsync("Update", api => api.UpdateAsync(Path, resourceId, resource));
 
-        public void Remove(int resourceId)
+        public void Remove(int resourceId) =>
+            _ = ChangeAsync("Remove", api => api.RemoveAsync(Path, resourceId));
+
+        private async Task ChangeAsync(string action, Func<IResourceApi, Task> request)
         {
             if (ResourceApi == null) {
                 ErrorMsg("Service not ready");
                 return;
             }
             try {
-                _ = Task.Run(() => ResourceApi
-                    .RemoveAsync(Path, resourceId))
-                    .Result;
-                RefreshCurrentPage();
+                await request(ResourceApi);
             } catch (Exception e) {
                 HandleRequestException(e, apiException =>
                 {
-                    ErrorMsg($"Remove failed: {apiException.Message}");
+                    ErrorMsg($"{action} failed: {apiException.Message}");
                 });
+                return;
             }
+            await RefreshCurrentPageAsync();
         }
     }
 }
