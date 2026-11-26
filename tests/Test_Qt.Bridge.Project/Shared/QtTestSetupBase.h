@@ -132,7 +132,7 @@ protected:
         return ReadyResult::Ok;
     }
 
-    bool initAdapter(QQmlEngine* qmlEngine = nullptr, bool setMainThread = false)
+    bool initAdapter(QQmlEngine* qmlEngine = nullptr)
     {
         QDotNetAdapter::instance()
             .init(QDir(QCoreApplication::applicationDirPath())
@@ -142,16 +142,7 @@ protected:
                 dotNetHost.data(),
                 qmlEngine);
 
-        if (!QDotNetAdapter::instance().isValid())
-            return false;
-
-#ifdef QT_QUICK_LIB
-        if (setMainThread)
-            QtDotNet::call<void>("Qt.DotNet.Adapter, Qt.DotNet.Adapter", "SetMainThread");
-#else
-        Q_UNUSED(setMainThread);
-#endif
-        return true;
+        return QDotNetAdapter::instance().isValid();
     }
 
     FinalizeResult finalizeThreaded(int waitMs)

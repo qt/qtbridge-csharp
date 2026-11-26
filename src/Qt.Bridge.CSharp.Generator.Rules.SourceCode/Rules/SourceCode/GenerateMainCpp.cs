@@ -147,8 +147,6 @@ int main(int argc, char *argv[])
             QDir(appDirPath).filePath(""Qt.DotNet.Adapter.dll""),
             ""Qt.DotNet.Adapter"", ""Qt.DotNet.Adapter"", dotNetHost.get(), &qmlEngine);
 
-        QtDotNet::call<void>(""Qt.DotNet.Adapter, Qt.DotNet.Adapter"", ""SetMainThread"");
-
         {mainCpp[new(MainBeforeAppExec) { Sorted = false }]}
         QObject::connect(&app, &QGuiApplication::aboutToQuit, &qmlEngine, &QQmlEngine::quit);
 

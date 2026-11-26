@@ -46,7 +46,7 @@ private slots:
         TransformedTextSource::setAssemblyName(assemblyName);
         QVERIFY2(dotNetHost->load(), "Failed to load .NET runtime");
         QVERIFY(dotNetHost->isLoaded());
-        QVERIFY2(QtTestSetupBase::initAdapter(nullptr, false),
+        QVERIFY2(QtTestSetupBase::initAdapter(),
             "Failed to initialize Qt/.NET Adapter");
     }
 

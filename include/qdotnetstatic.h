@@ -34,6 +34,14 @@ inline static bool ctor_static = std::invoke([]()
         QDotNetAdapter::ctor_staticInterface = []()
             {
                 auto *staticObject = new QDotNetStatic();
+#ifdef QT_QUICK_LIB
+                // With a QML engine, this is the UI thread. Set it before Static becomes available:
+                // .NET code waits for Static, and the dispatcher runs callbacks inline until then.
+                if (QDotNetAdapter::instance().qmlEngine()) {
+                    QDotNetType::staticMethod<void>("Qt.DotNet.Adapter, Qt.DotNet.Adapter",
+                        "SetMainThread").invoke(nullptr);
+                }
+#endif
                 auto setStatic = QDotNetType::staticMethod<void, QDotNetStatic>(
                     "Qt.DotNet.Adapter, Qt.DotNet.Adapter", "set_Static");
                 setStatic(*staticObject);

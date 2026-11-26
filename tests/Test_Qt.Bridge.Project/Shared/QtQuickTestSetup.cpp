@@ -32,7 +32,7 @@ void QtQuickTestSetup::qmlEngineAvailable(QQmlEngine* qmlEngine)
     if (!beforeQmlEngineAvailable(qmlEngine))
         return;
 
-    if (!initAdapter(qmlEngine, /*setMainThread*/ true)) {
+    if (!initAdapter(qmlEngine)) {
         qApp->exit(int(BridgeExitCode::InitAdapterFailed));
         return;
     }

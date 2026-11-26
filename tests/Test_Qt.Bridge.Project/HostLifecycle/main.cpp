@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GPL-3.0-only
 
 #include <QMap>
+#include <QElapsedTimer>
+#include <QThread>
 #include <QTest>
+#include <QQmlEngine>
 
 #include <qdotnetstatic.h>
 
@@ -11,6 +14,10 @@
 class Test_HostLifecycle : public QObject, protected QtTestSetupBase
 {
     Q_OBJECT
+    QQmlEngine qmlEngine;
+    static inline QQmlEngine *engineToQuit = nullptr;
+
+    static void quitEngine() { engineToQuit->quit(); }
 
 private:
     [[nodiscard]] QString programTypeName() const
@@ -66,15 +73,46 @@ private slots:
         QCOMPARE(readyResult, ReadyResult::Ok);
         QVERIFY(dotNetHost->isReady());
 
-        QVERIFY2(QtTestSetupBase::initAdapter(nullptr, false),
+        // Before the adapter exists, a thread of Main asks for the UI thread. It must wait for
+        // the adapter instead of answering.
+        QDotNetFunction<quint32, void *, qint32> earlyAccessAsking, earlyAccessState;
+        QVERIFY(dotNetHost->resolveFunction(earlyAccessAsking, assemblyPath, programTypeName(),
+            "EarlyAccessAsking"));
+        QVERIFY(dotNetHost->resolveFunction(earlyAccessState, assemblyPath, programTypeName(),
+            "EarlyAccessState"));
+        QTRY_COMPARE(qint32(earlyAccessAsking(nullptr, 0)), 1);
+        QThread::msleep(200);
+        QCOMPARE(qint32(earlyAccessState(nullptr, 0)), -1);
+
+        QVERIFY2(QtTestSetupBase::initAdapter(&qmlEngine),
             "Failed to initialize Qt/.NET Adapter");
         QVERIFY(QDotNetAdapter::instance().isValid());
+
+        auto uiThreadState = QDotNetType::staticMethod<int>(programTypeName(), "UiThreadState");
+        QTRY_VERIFY(uiThreadState.invoke(nullptr) != -1);
+        QCOMPARE(uiThreadState.invoke(nullptr), 1);
+
+        QTRY_COMPARE(qint32(earlyAccessState(nullptr, 0)), 1);
     }
 
     void appShutdown()
     {
         QVERIFY(dotNetHost->isLoaded());
         QVERIFY(dotNetHost->isReady());
+
+        engineToQuit = &qmlEngine;
+        QtDotNet::call<void, void *>(programTypeName(), "PrepareExitWaiter",
+            reinterpret_cast<void *>(&quitEngine));
+        // Do not pump events before quit: the callbacks must still be queued when Stop drains them.
+        auto waiterReady = QDotNetType::staticMethod<bool>(programTypeName(), "WaiterReady");
+        QElapsedTimer readyTimer;
+        readyTimer.start();
+        while (!waiterReady.invoke(nullptr) && readyTimer.elapsed() < 3000)
+            QThread::msleep(1);
+        QVERIFY(waiterReady.invoke(nullptr));
+        qmlEngine.quit();
+        QTRY_VERIFY(QtDotNet::call<bool>(programTypeName(), "ExitObserved"));
+        QVERIFY(QtDotNet::call<bool>(programTypeName(), "ShutdownOrdered"));
 
         QtDotNet::call<void, bool>(programTypeName(), "set_KeepRunning", false);
 

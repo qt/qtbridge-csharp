@@ -11,6 +11,7 @@ using System.Runtime.InteropServices;
 using Qt.Bridge.Models;
 using Qt.DotNet;
 using Qt.Quick;
+using Qt.Threading;
 
 [assembly: Qt.Generate(Packages = "QuickTest", Libraries = "Qt6::QuickTest")]
 
@@ -100,6 +101,85 @@ namespace Test_QtQuickTest
     public sealed class PlainElement
     {
         public int Value() => 42;
+    }
+
+    // Records on the GUI thread, what reaches it through the dispatcher.
+    [Qt.Export(Options = Qt.ExportAs.SourceCode)]
+    public sealed class DispatcherProbe
+    {
+        private readonly List<string> entries = [];
+
+        public string Entries() => string.Join(",", entries);
+
+        public void RunFromWorker()
+        {
+            entries.Clear();
+            Task.Run(async () =>
+            {
+                var gui = Dispatcher.UIThread;
+                var invokedOnGui = gui.Invoke(gui.CheckAccess);
+                gui.Post(() => entries.Add("post"));
+                await gui.InvokeAsync(() => entries.Add("invokeAsync"));
+                var value = await gui.InvokeAsync(() => 42);
+                try {
+                    gui.Invoke(() => throw new FormatException());
+                } catch (FormatException) {
+                    gui.Post(() => entries.Add("rethrown"));
+                }
+                var onWorker = gui.CheckAccess();
+                gui.Post(() => entries.Add($"invoke:{invokedOnGui},value:{value},worker:{onWorker}"));
+                try {
+                    gui.VerifyAccess();
+                } catch (InvalidOperationException) {
+                    gui.Post(() => entries.Add("verify"));
+                }
+            });
+        }
+
+        // A opens a nested event loop, which must run B, queued before C, first.
+        public void RunNestedLoop()
+        {
+            entries.Clear();
+            var ui = Dispatcher.UIThread;
+            ui.Post(() =>
+            {
+                entries.Add("A-start");
+                ui.Post(() => entries.Add("C"));
+                Qml.ProcessEvents();
+                entries.Add("A-end");
+            });
+            ui.Post(() => entries.Add("B"));
+        }
+
+        // A waits in a nested event loop for B, queued before A started. Nothing is posted while
+        // A waits. The wait is bounded, so that a failure shows as a wrong order, not a hang.
+        public void RunNestedLoopUntilQueuedWorkRan()
+        {
+            entries.Clear();
+            var ui = Dispatcher.UIThread;
+            var ran = false;
+            ui.Post(() =>
+            {
+                entries.Add("A-start");
+                var deadline = Environment.TickCount64 + 2000;
+                while (!ran && Environment.TickCount64 < deadline)
+                    Qml.ProcessEvents();
+                entries.Add("A-end");
+            });
+            ui.Post(() =>
+            {
+                ran = true;
+                entries.Add("B");
+            });
+        }
+
+        public void QueueOnGuiThread()
+        {
+            entries.Clear();
+            _ = Dispatcher.UIThread.InvokeAsync(() => entries.Add("queued"));
+            Dispatcher.UIThread.Invoke(() => entries.Add("inline"));
+            entries.Add("now");
+        }
     }
 
     [Qt.Export(Options = Qt.ExportAs.SourceCode)]

@@ -213,19 +213,27 @@ namespace Qt
             /// <remarks>
             /// <para>
             /// Call it from the thread that runs <c>Main</c>, not from code that QML calls. On the
-            /// Qt main thread it blocks the event loop, so the engine cannot quit, and a wait
-            /// without timeout never returns.
+            /// UI thread it blocks the event loop, so the engine cannot quit, and a wait without
+            /// timeout never returns.
+            /// </para>
+            /// <para>
+            /// An exit result is reported only after the dispatcher has finished work already
+            /// queued when the engine quit. Resources used by those callbacks can be released
+            /// after this method returns true. A timeout result does not imply that work is done.
             /// </para>
             /// <para>
             /// A finite timeout makes it possible to interleave C# work with the event loop. A
-            /// common pattern is a polling loop that modifies model data between short waits:
+            /// common pattern is a polling loop that updates data between short waits. The loop
+            /// does not run on the UI thread, so it changes a model through
+            /// <see cref="Threading.Dispatcher.UIThread"/>:
             /// <![CDATA[
             /// ```csharp
             /// static void Main(string[] args)
             /// {
             ///     Qml.LoadFromRootModule("Main");
             ///     while (!Qml.WaitForExit(100)) {
-            ///         // update model data while the UI remains responsive
+            ///         var values = ReadSensors();
+            ///         Dispatcher.UIThread.Invoke(() => model.Update(values));
             ///     }
             /// }
             /// ```

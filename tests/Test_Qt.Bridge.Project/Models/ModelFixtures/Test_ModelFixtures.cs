@@ -24,6 +24,8 @@ namespace Test_Qt.Bridge.Project.Models.ModelFixtures
             try {
                 await InitializeAndBuildAsync(sharedProject, options, project => {
                     project.CopyFile("Program.cs", Path.Combine(rootPath, "Program.cs"));
+                    project.CopyFile("tst_dispatcher.qml",
+                        Path.Combine("Threading", "tst_dispatcher.qml"));
                     CopyQml(project, "TableModel", "tst_tablemodel.qml");
                     CopyQml(project, "TreeModel", "tst_treemodel.qml");
                     CopyQml(project, "CollectionModel", "tst_collectionmodel.qml");
@@ -52,6 +54,10 @@ namespace Test_Qt.Bridge.Project.Models.ModelFixtures
         [TestMethod]
         public Task MetadataTreeModel_ExpandsInTreeView()
             => RunQmlTestAsync("tst_treemodel.qml");
+
+        [TestMethod]
+        public Task Dispatcher_Runs_Work_On_The_Gui_Thread()
+            => RunQmlTestAsync("tst_dispatcher.qml");
 
         [TestMethod]
         public Task MetadataCollectionModels_Expose_Item_And_Property_Roles()

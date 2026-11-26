@@ -16,6 +16,7 @@ struct IQQmlEngine {};
 #   pragma GCC diagnostic push
 #   pragma GCC diagnostic ignored "-Wconversion"
 #endif
+#include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QJSEngine>
 #include <QMutex>
@@ -42,9 +43,19 @@ struct IQQmlEngine : public QDotNetNativeInterface<QQmlEngine>
     static inline QWaitCondition exitCondition;
     bool exited = false;
     int exitCode = -1;
+    bool exiting = false;
 
     void setExited(int code)
     {
+        // A callback drained below can quit again; only the outer call may wake Main.
+        if (exiting)
+            return;
+        exiting = true;
+        // Finish queued work before Main can release the resources that it uses.
+        static auto stopDispatcher = QDotNetType::staticMethod<void>(
+            QStringLiteral("Qt.DotNet.MainThreadDispatcher, Qt.DotNet.Adapter"),
+            QStringLiteral("Stop"));
+        stopDispatcher.invoke(nullptr);
         QMutexLocker lock(&exitMutex);
         exitCode = code;
         exited = true;
@@ -113,6 +124,15 @@ struct IQQmlEngine : public QDotNetNativeInterface<QQmlEngine>
         setCallback<void>("ProcessEvents", [this](void *data)
             {
                 QCoreApplication::processEvents();
+            });
+        setCallback<void>("PostDispatch", [](void *)
+            {
+                QMetaObject::invokeMethod(QCoreApplication::instance(), [] {
+                    static auto processPendingCallbacks = QDotNetType::staticMethod<void>(
+                        QStringLiteral("Qt.DotNet.MainThreadDispatcher, Qt.DotNet.Adapter"),
+                        QStringLiteral("ProcessPendingCallbacks"));
+                    processPendingCallbacks.invoke(nullptr);
+                }, Qt::QueuedConnection);
             });
         setCallback<QString>("Version", [this](void *data)
             {

@@ -24,6 +24,8 @@ namespace Qt
                 string[] initialPropertyNames, object[] initialPropertyValues);
             bool WaitForExit(int timeout = -1);
             void ProcessEvents();
+            // Queues a call of MainThreadDispatcher.ProcessPendingCallbacks() in the Qt event loop.
+            void PostDispatch();
             string Version();
         }
     }

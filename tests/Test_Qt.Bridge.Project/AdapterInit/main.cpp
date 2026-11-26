@@ -29,7 +29,7 @@ private slots:
 
     void initAdapter()
     {
-        QVERIFY2(QtTestSetupBase::initAdapter(nullptr, false),
+        QVERIFY2(QtTestSetupBase::initAdapter(),
             "Failed to initialize Qt/.NET Adapter");
         qInfo() << "AdapterInit native host ready";
     }

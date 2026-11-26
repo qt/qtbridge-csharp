@@ -88,13 +88,19 @@ namespace Qt.DotNet
     /// </summary>
     public partial class Adapter
     {
-        internal static Thread MainThread { get; private set; }
+        // Set by SetMainThread(), tests set it to a thread of their own.
+        internal static Thread MainThread { get; set; }
 
+        /// <summary>
+        /// Makes the calling thread the Qt GUI thread for <see cref="IsMainThread"/> and
+        /// <see cref="MainThreadDispatcher"/>.
+        /// </summary>
         public static void SetMainThread()
         {
             MainThread = Thread.CurrentThread;
         }
 
+        /// <summary> True if on the Qt GUI thread; false otherwise. </summary>
         public static bool IsMainThread => MainThread == Thread.CurrentThread;
 
         /// <summary>

@@ -52,7 +52,7 @@ private slots:
         QVERIFY2(locateAssembly(), "Managed test assembly not found");
         QVERIFY2(dotNetHost->load(), "Failed to load .NET runtime");
         QVERIFY(dotNetHost->isLoaded());
-        QVERIFY2(QtTestSetupBase::initAdapter(nullptr, false),
+        QVERIFY2(QtTestSetupBase::initAdapter(),
             "Failed to initialize Qt/.NET Adapter");
         QDotNetConvert::setDispatch(objectDispatch);
     }

@@ -26,7 +26,7 @@ private slots:
         initHost();
         QVERIFY2(locateAssembly(), "Managed test assembly not found");
         QVERIFY2(runAppSynchronous(), "Managed app entry point failed");
-        QVERIFY2(QtTestSetupBase::initAdapter(nullptr, false),
+        QVERIFY2(QtTestSetupBase::initAdapter(),
             "Failed to initialize Qt/.NET Adapter");
         validatorType = QString("QtResources.ResourceValidator, %1").arg(assemblyName);
     }
