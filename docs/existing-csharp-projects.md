@@ -91,11 +91,16 @@ loop:
 
 ```csharp
 Qml.LoadFromRootModule("Main");
-while (!Qml.WaitForExit(100))
-{
-    // update data, poll queues, or tick background state
+while (!Qml.WaitForExit(100)) {
+    var reading = sensor.Read();
+    Dispatcher.UIThread.Post(() => state.Temperature = reading);
 }
 ```
+
+`Main` does not run on the UI thread, so it hands changes to data that QML shows to
+[`Dispatcher.UIThread`](api/Qt.Threading.Dispatcher.yml), in `Qt.Threading`. See
+[Threads: change UI data on the UI thread](csharp-and-qml.md#threads-change-ui-data-on-the-ui-thread)
+for the rules, the dispatcher operations and examples for collections and custom models.
 
 ## Add QML files
 
@@ -148,9 +153,8 @@ This mapping is automatic; a property named `UserName` in C# is `userName` on th
 For a C# type to update the QML side when its state changes, implement
 [`INotifyPropertyChanged`](https://learn.microsoft.com/en-us/dotnet/api/system.componentmodel.inotifypropertychanged).
 QML treats a notifying property as a live binding source: whenever your code raises the change
-event, every QML binding that reads that property updates automatically. This is the same pattern
-you use with WPF or any MVVM binding, with QML items as the binding targets instead of XAML
-controls.
+event, every QML binding that reads that property updates automatically. This is the familiar
+MVVM binding pattern, with QML items as the binding targets.
 
 See [C# and QML](csharp-and-qml.md) for a walkthrough of how a C# type, its properties, and its
 methods appear on the QML side.
@@ -231,6 +235,13 @@ ListView {
     delegate: Text { required property string item; text: item }
 }
 ```
+
+An `ObservableCollection<T>` can also be changed from `Main` or a background task. See
+[Change an ObservableCollection from any thread](csharp-and-qml.md#change-an-observablecollection-from-any-thread)
+for what the view sees and when
+[`BindingOperations.EnableCollectionSynchronization`](api/Qt.Bridge.Models.BindingOperations.yml)
+is needed. A plain array or `List<T>` raises no change events: change it only on the UI thread once
+QML shows it, or assign a new list to the property.
 
 When you need control over paging, lazy loading, sorting, or hierarchical data, derive from
 [`ListModel<T>`](api/Qt.Bridge.Models.ListModel-1.yml) or

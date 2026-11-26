@@ -213,3 +213,16 @@ the build successful.
 
 Before changing the visibility or staticness of a member on a `[QmlElement]` type, search your QML
 for its camelCase name, and check the generated file afterwards.
+
+## "The calling thread cannot access this object"
+
+An `InvalidOperationException` with this message comes from a model that another thread changed
+while QML uses it, or from `Dispatcher.UIThread.VerifyAccess()`. `Main`, background tasks and
+timers do not run on the UI thread. Move the change into `Dispatcher.UIThread.InvokeAsync()` or
+`Post()`; see
+[Threads: change UI data on the UI thread](csharp-and-qml.md#threads-change-ui-data-on-the-ui-thread).
+
+The same mistake with a plain property or a `List<T>` does not throw, because neither checks the
+calling thread. It can show up as missed updates or stale values. An `ObservableCollection<T>` may
+be changed from any thread; see
+[Change an ObservableCollection from any thread](csharp-and-qml.md#change-an-observablecollection-from-any-thread).

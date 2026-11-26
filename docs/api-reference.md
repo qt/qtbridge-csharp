@@ -34,6 +34,10 @@
         <h3><i class="bi bi-lightning"></i> Qt.Quick</h3>
         <p>QML-facing attributes, naming helpers, and interfaces for registering Qt Quick elements.</p>
       </a>
+      <a class="doc-card api-card" href="api/Qt.Threading.yml">
+        <h3><i class="bi bi-cpu"></i> Qt.Threading</h3>
+        <p>The dispatcher that runs code on the UI thread from <code>Main</code>, tasks, and timers.</p>
+      </a>
     </div>
   </section>
 
