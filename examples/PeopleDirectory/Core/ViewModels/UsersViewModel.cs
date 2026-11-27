@@ -43,7 +43,8 @@ public sealed partial class UsersViewModel(
         try {
             allUsers = await users.GetUsersAsync(30, cancellationToken);
             ApplyFilter();
-        } catch (Exception ex) when (ex is not OperationCanceledException) {
+        } catch (Exception ex) when (!cancellationToken.IsCancellationRequested) {
+            // The HTTP client reports its timeout as TaskCanceledException too.
             ErrorMessage = ex.Message;
         } finally {
             IsLoading = false;
