@@ -504,6 +504,9 @@ See [Resources in Qt Bridge for C# apps](HOW-TO%20resources.md) for the resource
   - Set `QTBRIDGE_TEST_ROOT` to a writable directory without spaces before running tests.
   - Windows: `set QTBRIDGE_TEST_ROOT=C:\temp`
   - Ubuntu / WSL: `export QTBRIDGE_TEST_ROOT=/tmp`
+  - All test settings and environment variables: [Test settings](HOW-TO%20tests.md).
+- **QML tests time out while the session is locked**: Set `TestSoftwareRenderer`, see
+  [Test settings](HOW-TO%20tests.md).
 - **WSL GUI**: Make sure GUI forwarding is available (WSLg or X server).
 - **"Qt Bridge for C# found Qt6Config.cmake in '...', but could not derive the Qt installation
   prefix from it"**:
