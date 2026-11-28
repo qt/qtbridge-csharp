@@ -11,6 +11,10 @@
     <TestBinaryLog>true</TestBinaryLog>
     <TestBuildExamples>true</TestBuildExamples>
     <TestRunInboundMemoryLeak>true</TestRunInboundMemoryLeak>
+    <!-- Renders the test apps with a software rasterizer (WARP on Windows). For machines whose GPU
+         renders no frames while the session is locked and the display is off, where QML tests
+         time out. -->
+    <TestSoftwareRenderer>false</TestSoftwareRenderer>
   </PropertyGroup>
 
   <Import Project="$(MSBuildThisFileDirectory)..\..\TestSettings.props"
@@ -345,6 +349,10 @@
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>Settings.RunInboundMemoryLeak</_Parameter1>
       <_Parameter2>$(TestRunInboundMemoryLeak)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>Settings.SoftwareRenderer</_Parameter1>
+      <_Parameter2>$(TestSoftwareRenderer)</_Parameter2>
     </AssemblyAttribute>
   </ItemGroup>
 

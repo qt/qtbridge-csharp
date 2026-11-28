@@ -595,6 +595,8 @@ namespace Test_Qt.Bridge.Project
             var workDir = options.WorkingDir ?? ProjectDir;
             var args = options.Args?.ToArray() ?? [];
             var envVars = options.EnvVars?.ToArray() ?? [];
+            if (AssemblyMetadata.Settings.SoftwareRenderer)
+                envVars = [.. envVars, ("QSG_RHI_PREFER_SOFTWARE_RENDERER", "1")];
 
             if (exePath == null)
                 throw new InvalidOperationException("Missing executable. Did you forget to build?");
