@@ -43,7 +43,8 @@ body:
     attributes:
       label: Qt Bridge for C# version
       options:
-        - TP (C#)
+        - 0.5.1 (C#)
+        - 0.5 TP (C#)
         - 0.4 (C#)
         - 0.3-beta (C#)
         - 0.2-beta (C#)
