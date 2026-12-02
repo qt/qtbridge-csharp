@@ -18,6 +18,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+    <ApplicationIcon>primes.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(SolutionName)' != 'qtbridge-csharp'">

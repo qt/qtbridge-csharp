@@ -3,34 +3,28 @@
 
 import QtQuick
 import Application
+import Style
 
-Window {
-    id: window; width: 640; height: 480; visible: true;
-    title: "Primes! - Delegate creates C# object"
+Item {
+    id: view
+    required property int primesCount
 
-    GridView {
-        model: 1000;
-        delegate: Rectangle {
+    PrimesGrid {
+        id: primesGrid
+
+        model: view.primesCount
+
+        delegate: PrimeCell {
+            grid: primesGrid
             required property int index
-            width: window.width / 10; height: window.height / 10;
-            color: "#53d769"; border.color: Qt.lighter(color, 1.1)
 
             Prime {
                 id : prime
                 n: index + 1
             }
 
-            Text {
-                text: prime.value
-                anchors.centerIn: parent; font.pixelSize: parent.width / 4
-            }
-
-            Text {
-                text: "#" + prime.n.toString()
-                anchors.top: parent.top; anchors.left: parent.left; anchors.margins: 2
-                font.pixelSize: parent.width / 6
-            }
+            valueText: prime.value
+            indexText: prime.n
         }
-        anchors.fill: parent; cellWidth: parent.width / 10; cellHeight: parent.height / 10
     }
 }

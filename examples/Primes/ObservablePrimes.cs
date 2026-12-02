@@ -2,24 +2,44 @@
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR BSD-3-Clause
 
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using Qt.Bridge.Models;
 
 namespace PrimesApp
 {
-    public class ObservablePrimes
+    public class ObservablePrimes : INotifyPropertyChanged
     {
-        public ObservableCollection<Prime> Items { get; } = [];
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        public ObservableCollection<Prime> Items { get; set; } = [];
 
         // The buttons change Items on the UI thread and the producer on a thread of its own.
         // Every change holds this lock, and the bridge holds it while it copies Items for QML.
         private readonly object itemsLock = new();
         private CancellationTokenSource producer;
 
+        public int Count
+        {
+            get => Items.Count;
+            set
+            {
+                lock (itemsLock) {
+                    if (value == Items.Count)
+                        return;
+                    BindingOperations.DisableCollectionSynchronization(Items);
+                    var items = new ObservableCollection<Prime>(Enumerable.Range(0, value)
+                        .Select(i => new Prime() { N = i + 1 }));
+                    BindingOperations.EnableCollectionSynchronization(items, itemsLock);
+                    Items = items;
+                }
+                PropertyChanged?.Invoke(this, new(nameof(Count)));
+                PropertyChanged?.Invoke(this, new(nameof(Items)));
+            }
+        }
+
         public ObservablePrimes()
         {
             BindingOperations.EnableCollectionSynchronization(Items, itemsLock);
-            for (var i = 1; i <= 10; i++)
-                Items.Add(new Prime { N = i });
         }
 
         // Appends the next prime four times per second, computed and added on a background
@@ -78,7 +98,7 @@ namespace PrimesApp
         {
             lock (itemsLock) {
                 if (Items.Count > 0)
-                    Items[0] = new Prime { N = Items[0].N + 1000 };
+                    Items[0] = new Prime { N = Items[0].N + 10000 };
             }
         }
 

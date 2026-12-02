@@ -23,9 +23,11 @@ namespace PrimesApp
             {
                 if (value == Items.Count)
                     return;
+                BeginResetModel();
                 Items.Clear();
                 Items.AddRange(Enumerable.Range(0, value)
                     .Select(i => new Prime() { N = i + 1 }));
+                EndResetModel();
                 PropertyChanged?.Invoke(this, new(nameof(Count)));
             }
         }
