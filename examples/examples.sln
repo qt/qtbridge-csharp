@@ -20,6 +20,12 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SpreadsheetSandbox", "Sprea
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Bookshelf", "Bookshelf\Bookshelf.csproj", "{B3F2A1C4-7D5E-4A8B-9C2F-1E6D3B0F8A47}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App.Qml", "PeopleDirectory\App.Qml\App.Qml.csproj", "{6E2A6ECC-0B10-47C5-B725-528528F10CD5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Core", "PeopleDirectory\Core\Core.csproj", "{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "PeopleDirectory", "PeopleDirectory", "{26384859-CE90-4695-AAA8-0E7B2333238E}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -54,9 +60,21 @@ Global
 		{B3F2A1C4-7D5E-4A8B-9C2F-1E6D3B0F8A47}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B3F2A1C4-7D5E-4A8B-9C2F-1E6D3B0F8A47}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B3F2A1C4-7D5E-4A8B-9C2F-1E6D3B0F8A47}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5} = {26384859-CE90-4695-AAA8-0E7B2333238E}
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E} = {26384859-CE90-4695-AAA8-0E7B2333238E}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {8EDCC779-E93E-447F-996C-4A197D449CAB}

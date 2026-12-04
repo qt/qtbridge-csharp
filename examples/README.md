@@ -36,6 +36,7 @@ dotnet run --project Primes/Primes.csproj -c Release
 | [CityTemperatures](CityTemperatures) | Shows how to model and display tabular data from multiple cities using a C# data class exposed to a QML view. |
 | [ColorPalette](ColorPalette) | A full-featured example demonstrating REST API integration, user authentication, and CRUD operations on a remote color palette service. Includes pagination, custom QML styles, and SVG icons. |
 | [ModelsAndViews](ModelsAndViews) | Shows how to expose C# data to QML `ListView`, `TableView`, and `TreeView` using the corresponding Qt Bridge model types. |
+| [PeopleDirectory](PeopleDirectory) | A people directory that loads users from a REST service. The view models live in a separate library without UI dependencies, and the Qt Quick UI selects the view for the current view model. |
 | [Primes](Primes) | Demonstrates prime number generation exposed to QML through multiple model patterns: static value lists, observable collections, item models, and event-driven models. |
 | [SpreadsheetSandbox](SpreadsheetSandbox) | Shows how to build a two-dimensional spreadsheet-like data model in C# and expose it to a QML table view. |
 | [Tutorial](Tutorial) | A minimal introductory example that demonstrates the recommended project structure and the basic pattern for connecting a C# model to a QML view. |

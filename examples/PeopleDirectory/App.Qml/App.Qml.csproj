@@ -1,29 +1,47 @@
-﻿<!--
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
 // Copyright (C) 2026 The Qt Company Ltd.
 // SPDX-License-Identifier: LicenseRef-Qt-Commercial OR BSD-3-Clause
 -->
-<Project Sdk="Microsoft.NET.Sdk">
+
+<Project>
+
+  <Import Project="$([MSBuild]::GetPathOfFileAbove(qt_version.props))" />
+  <Import Project="$([MSBuild]::GetPathOfFileAbove(qt_rid.props))" />
+  <Import Project="$([MSBuild]::GetPathOfFileAbove(qt_bridge_package.props))" />
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
-    <RollForward>Major</RollForward>
-    <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
     <RootNamespace>PeopleDirectory</RootNamespace>
     <AssemblyName>$(RootNamespace)</AssemblyName>
-    <QtExportAs>metadata</QtExportAs>
     <ApplicationIcon>../Assets/PeopleDirectory.ico</ApplicationIcon>
+    <QtExportAs Condition="'$(QtExportAs)' == '' AND $([MSBuild]::IsOSPlatform('Windows'))"
+      >metadata</QtExportAs>
   </PropertyGroup>
+
   <ItemGroup>
-    <ProjectReference Include="../Core/Core.csproj" />
+    <ProjectReference Include="..\Core\Core.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="$(QtBridgePackageId)" Version="0.5.*" />
+
+  <ItemGroup Condition="'$(SolutionName)' != 'qtbridge-csharp'">
+    <PackageReference Include="$(QtBridgePackageId)" Version="$(SelectedVersion)" />
   </ItemGroup>
-  <PropertyGroup>
-    <QtBridgePackagePrefix>QtGroup.Qt.Bridge.CSharp</QtBridgePackagePrefix>
-    <QtBridgeRuntimeId Condition="'$(QtBridgeRuntimeId)' == ''">$(RuntimeIdentifier)</QtBridgeRuntimeId>
-    <QtBridgeRuntimeId Condition="'$(QtBridgeRuntimeId)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</QtBridgeRuntimeId>
-    <QtBridgePackageId Condition="'$(QtBridgePackageId)' == ''">$(QtBridgePackagePrefix).$(QtBridgeRuntimeId)</QtBridgePackageId>
-  </PropertyGroup>
+
+  <ItemGroup Condition="'$(SolutionName)' == 'qtbridge-csharp'">
+    <ProjectReference Include="..\..\..\src\Qt.DotNet.Adapter\Qt.DotNet.Adapter.csproj" />
+    <ProjectReference Include="..\..\..\src\Qt.Bridge.CSharp.Build.Tasks\Qt.Bridge.CSharp.Build.Tasks.csproj" />
+    <ProjectReference Include="..\..\..\src\Qt.Bridge.CSharp.Generator\Qt.Bridge.CSharp.Generator.csproj" />
+    <ProjectReference Include="..\..\..\src\Qt.Bridge.CSharp.Generator.Rules.Metadata\Qt.Bridge.CSharp.Generator.Rules.Metadata.csproj" />
+    <ProjectReference Include="..\..\..\src\Qt.Bridge.CSharp.Generator.Rules.SourceCode\Qt.Bridge.CSharp.Generator.Rules.SourceCode.csproj" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+  <Import Condition="'$(SolutionName)' == 'qtbridge-csharp'" Project="..\..\..\build\Qt.Bridge.targets" />
+
 </Project>
