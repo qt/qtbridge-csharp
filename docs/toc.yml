@@ -36,6 +36,11 @@
   items:
     - name: Create a C# and QML app
       href: tutorial-csharp-qml-app.md
+- name: Articles
+  href: articles/index.md
+  items:
+    - name: "MVVM in C#: What Changes When You Switch UI Frameworks?"
+      href: articles/mvvm-csharp-switch-ui-frameworks.md
 - name: Release Status
   href: release-status.md
 - name: API Reference

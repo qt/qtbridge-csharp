@@ -180,6 +180,8 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "docfx", "docfx", "{09802621-E22A-4F5D-A98A-F44BF953B9E4}"
 	ProjectSection(SolutionItems) = preProject
 		docs\api-reference.md = docs\api-reference.md
+		docs\articles\index.md = docs\articles\index.md
+		docs\articles\mvvm-csharp-switch-ui-frameworks.md = docs\articles\mvvm-csharp-switch-ui-frameworks.md
 		docs\csharp-and-qml.md = docs\csharp-and-qml.md
 		docs\existing-csharp-projects.md = docs\existing-csharp-projects.md
 		docs\getting-started-linux.md = docs\getting-started-linux.md

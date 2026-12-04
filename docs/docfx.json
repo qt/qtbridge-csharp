@@ -38,13 +38,15 @@
           "visual-studio-workflow.md",
           "vscode-workflow.md",
           "troubleshooting.md",
-          "release-status.md"
+          "release-status.md",
+          "articles/index.md",
+          "articles/mvvm-csharp-switch-ui-frameworks.md"
         ]
       }
     ],
     "resource": [
       {
-        "files": [ "images/**" ]
+        "files": [ "images/**", "downloads/**" ]
       }
     ],
     "dest": "_site",

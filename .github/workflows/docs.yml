@@ -29,6 +29,13 @@ jobs:
           dotnet-version: 8.0.x
       - name: Install DocFX
         run: dotnet tool install -g docfx
+      - name: Package samples
+        working-directory: docs/samples
+        run: |
+          mkdir -p ../downloads
+          for sample in */; do
+            zip -qr "../downloads/${sample%/}.zip" "$sample" -x '*/bin/*' '*/obj/*'
+          done
       - name: Build documentation
         run: docfx docs/docfx.json
       - uses: actions/configure-pages@v6

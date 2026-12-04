@@ -34,3 +34,4 @@ qt_autoversion.props
 # DocFX generated output
 docs/api/
 docs/_site/
+docs/downloads/
