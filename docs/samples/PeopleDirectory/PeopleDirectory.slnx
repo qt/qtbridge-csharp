@@ -7,6 +7,7 @@
     <Platform Name="Any CPU" />
     <Platform Name="x64" />
     <Platform Name="x86" />
+    <Platform Name="ARM64" />
   </Configurations>
   <Project Path="App.Qml/App.Qml.csproj" />
   <Project Path="App.Wpf/App.Wpf.csproj" />

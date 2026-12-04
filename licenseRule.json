@@ -53,6 +53,11 @@
                 "file type": "test",
                 "spdx": ["LicenseRef-Qt-Commercial OR GPL-3.0-only"]
             },
+            "docs/samples/": {
+                "comment": "Examples of the documentation articles",
+                "file type": "examples and snippets",
+                "spdx": ["LicenseRef-Qt-Commercial OR BSD-3-Clause"]
+            },
             "(.*)(examples/|snippets/)": {
                 "comment": "Example takes precedence",
                 "file type": "examples and snippets",
