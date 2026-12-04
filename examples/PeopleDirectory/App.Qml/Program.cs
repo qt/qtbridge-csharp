@@ -6,6 +6,9 @@ using PeopleDirectory.Core.Hosting;
 using PeopleDirectory.Core.ViewModels;
 using Qt.Quick;
 
+// Not used in QML; keeps these types and their dependencies out of the generated code.
+[assembly: Qt.IgnoreType(typeof(Guid), typeof(Task<>), typeof(CancellationToken))]
+
 namespace PeopleDirectory;
 
 public sealed class MainWindowArgs : IQmlLoadArgs
