@@ -227,6 +227,7 @@ async function buildSidebarNavigation() {
     `;
 
     const activeLink = markCurrentLink(toc);
+    setupCollapsibleGroups(toc);
     moveSearchForm(sidebar);
     sidebar.querySelector(".qt-docs-sidebar-nav")?.appendChild(toc);
     addPageKicker(activeLink);
@@ -337,6 +338,40 @@ function markCurrentLink(nav) {
     }
 
     return activeLink;
+}
+
+// Sections with sub-entries start collapsed unless they contain the current page.
+function setupCollapsibleGroups(nav) {
+    for (const item of nav.querySelectorAll(":scope > li")) {
+        const list = item.querySelector(":scope > ul.level2");
+        const link = item.querySelector(":scope > a");
+        if (!list || !link) {
+            continue;
+        }
+
+        item.querySelector(":scope > .expand-stub")?.remove();
+        const open = list.querySelector("a.active") !== null || link.classList.contains("active");
+        item.classList.add("qt-toc-group");
+
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "qt-toc-toggle";
+        toggle.setAttribute("aria-label", `Toggle ${link.textContent.trim()}`);
+        const setOpen = (value) => {
+            item.classList.toggle("is-open", value);
+            toggle.setAttribute("aria-expanded", String(value));
+        };
+        setOpen(open);
+        toggle.addEventListener("click", () => setOpen(!item.classList.contains("is-open")));
+        if (!link.hasAttribute("href")) {
+            link.addEventListener("click", () => setOpen(!item.classList.contains("is-open")));
+        }
+
+        const row = document.createElement("div");
+        row.className = "qt-toc-row";
+        item.insertBefore(row, link);
+        row.append(link, toggle);
+    }
 }
 
 function normalizePath(path) {

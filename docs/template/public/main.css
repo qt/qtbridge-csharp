@@ -470,20 +470,33 @@ article {
     max-width: var(--qt-content-width);
 }
 
-article a:not(.doc-card):not(.qt-page-kicker) {
+article a:not(.doc-card):not(.qt-page-kicker):not(.btn-primary) {
     color: var(--qt-link);
     text-decoration: none;
 }
 
-article a:not(.doc-card):not(.qt-page-kicker):hover {
+article a:not(.doc-card):not(.qt-page-kicker):not(.btn-primary):hover {
     color: var(--qt-link);
     text-decoration: underline;
 }
 
-article p a:not(.doc-card):not(.qt-page-kicker),
-article p a:not(.doc-card):not(.qt-page-kicker):hover {
+article p a:not(.doc-card):not(.qt-page-kicker):not(.btn-primary),
+article p a:not(.doc-card):not(.qt-page-kicker):not(.btn-primary):hover {
     color: var(--qt-link);
     text-decoration: none;
+}
+
+/* Light theme accent in both themes, so that white text keeps its contrast. */
+article a.btn-primary {
+    --bs-btn-color: #fff;
+    --bs-btn-bg: #12834b;
+    --bs-btn-border-color: #12834b;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #0e6b3d;
+    --bs-btn-hover-border-color: #0e6b3d;
+    --bs-btn-active-color: #fff;
+    --bs-btn-active-bg: #0e6b3d;
+    --bs-btn-active-border-color: #0e6b3d;
 }
 
 article > h1:first-child,
@@ -969,6 +982,45 @@ article h3 {
         font-weight: 650;
         text-decoration: underline;
         text-underline-offset: 0.18em;
+    }
+
+    .qt-docs-sidebar-nav .qt-toc-row {
+        display: flex;
+        align-items: center;
+    }
+
+    .qt-docs-sidebar-nav .qt-toc-row > a {
+        flex: 1;
+        cursor: pointer;
+    }
+
+    .qt-docs-sidebar-nav .qt-toc-toggle {
+        flex: none;
+        padding: 0.45rem 0.55rem;
+        border: 0;
+        border-radius: var(--qt-radius-control);
+        background: transparent;
+        color: var(--qt-text-soft);
+        cursor: pointer;
+    }
+
+    .qt-docs-sidebar-nav .qt-toc-toggle::before {
+        content: "";
+        display: block;
+        width: 0.45rem;
+        height: 0.45rem;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: rotate(-45deg);
+        transition: transform 0.15s;
+    }
+
+    .qt-docs-sidebar-nav .qt-toc-group.is-open > .qt-toc-row > .qt-toc-toggle::before {
+        transform: rotate(45deg);
+    }
+
+    .qt-docs-sidebar-nav .qt-toc-group:not(.is-open) > .level2 {
+        display: none;
     }
 
     body.has-qt-docs-sidebar:not([data-search]) > main.container-xxl {
