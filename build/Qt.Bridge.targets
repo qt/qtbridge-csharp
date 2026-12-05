@@ -265,6 +265,10 @@ namespace Qt.Qml
       <QtGenRules>
         <Dll Condition="!Exists('%(Dll)') AND '$(QtDotNetSolutionDir)' != ''">$(QtDotNetSolutionDir)src/%(Identity)/bin/$(Configuration)/$(TargetFramework)/%(Identity).dll</Dll>
       </QtGenRules>
+      <_QtGenCopyLocalReference Include="@(ReferenceCopyLocalPaths)"
+        Exclude="@(_ResolvedProjectReferencePaths);@(RuntimeCopyLocalItems)"
+        Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll'
+          AND '%(ReferenceCopyLocalPaths.NuGetPackageId)' == ''" />
     </ItemGroup>
 
     <Error Condition="'$(QtDotNetGenAssembly)' == '' OR !Exists('$(QtDotNetGenAssembly)')"
@@ -298,6 +302,8 @@ namespace Qt.Qml
         >$(QtGenCmd) @(_ResolvedProjectReferencePaths->'--ref &quot;%(Identity)&quot;', ' ')</QtGenCmd>
       <QtGenCmd
         >$(QtGenCmd) @(RuntimeCopyLocalItems->'--ref &quot;%(Identity)&quot;', ' ')</QtGenCmd>
+      <QtGenCmd
+        >$(QtGenCmd) @(_QtGenCopyLocalReference->'--ref &quot;%(Identity)&quot;', ' ')</QtGenCmd>
       <QtGenCmd
         >$(QtGenCmd) @(QtGenRules->'--rules "%(Dll)"', ' ')</QtGenCmd>
     </PropertyGroup>
