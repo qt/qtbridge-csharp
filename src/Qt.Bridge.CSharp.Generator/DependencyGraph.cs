@@ -143,8 +143,12 @@ namespace Qt.Bridge.CodeGeneration
                 return true;
             if (type.IsPrimitive)
                 return true;
-            if (type.Assembly == AdapterAssembly || type.Assembly == ApiAssembly)
+            if (type.Assembly == AdapterAssembly)
                 return true;
+            // A closed model type such as TreeModel<Folder> reports the API assembly of its
+            // definition, but its item type belongs to the app, so it gets a class of its own.
+            if (type.Assembly == ApiAssembly)
+                return !(type.IsConstructedGenericType && type.IsAssignableTo(TypeOf<Models.Model>()));
             return false;
         }
 
