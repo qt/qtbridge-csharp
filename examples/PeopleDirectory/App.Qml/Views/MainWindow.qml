@@ -59,15 +59,15 @@ ApplicationWindow {
 
             UsersView {
                 id: usersView
-                viewModel: mainWindow.viewModel.current
+                viewModel: mainWindow.viewModel.users
             }
 
             UserDetailsView {
                 id: userDetailsView
-                viewModel: mainWindow.viewModel.current
+                viewModel: mainWindow.viewModel.userDetails
             }
 
-            currentIndex: switch (viewModel.current.getType()) {
+            currentIndex: switch (viewModel.current?.getType()) {
                 case ViewModelTypes.loadingViewModel: return loadingView.StackLayout.index
                 case ViewModelTypes.usersViewModel: return usersView.StackLayout.index
                 case ViewModelTypes.userDetailsViewModel: return userDetailsView.StackLayout.index

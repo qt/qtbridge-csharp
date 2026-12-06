@@ -12,6 +12,8 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly IViewModelFactory factory;
 
     public ViewModelBase Current => navigation.Current;
+    public UsersViewModel Users => Current as UsersViewModel;
+    public UserDetailsViewModel UserDetails => Current as UserDetailsViewModel;
 
     public string Title => "People" + Current switch
     {
@@ -33,6 +35,8 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (e.PropertyName is null or { Length: 0 } or nameof(INavigationService.Current)) {
             OnPropertyChanged(nameof(Current));
+            OnPropertyChanged(nameof(Users));
+            OnPropertyChanged(nameof(UserDetails));
             OnPropertyChanged(nameof(Title));
         }
     }

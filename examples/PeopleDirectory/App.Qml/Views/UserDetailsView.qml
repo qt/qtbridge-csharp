@@ -63,7 +63,7 @@ Flickable {
             text: "‹ Back to directory"
             Layout.preferredWidth: implicitWidth + 28
             Layout.preferredHeight: implicitHeight + 16
-            enabled: userDetailsView.viewModel
+            enabled: !!userDetailsView.viewModel
             onClicked: userDetailsView.viewModel.back()
         }
         Rectangle {

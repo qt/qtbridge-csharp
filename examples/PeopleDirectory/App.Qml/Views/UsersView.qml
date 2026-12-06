@@ -29,7 +29,7 @@ Item {
                 text: "Refresh"
                 Layout.preferredWidth: implicitWidth + 36
                 Layout.preferredHeight: implicitHeight + 18
-                enabled: usersView.viewModel && !usersView.viewModel.isLoading
+                enabled: !!usersView.viewModel && !usersView.viewModel.isLoading
                 onClicked: usersView.viewModel.retry()
             }
         }
@@ -116,7 +116,7 @@ Item {
                     active: true
                     implicitWidth: 20
                 }
-                model: !viewModel.isLoading ? viewModel.filteredUsers : []
+                model: viewModel && !viewModel.isLoading ? viewModel.filteredUsers : []
                 delegate: AppStyle.CardButton {
                     id: user
                     required property var item
@@ -191,7 +191,7 @@ Item {
                         Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
                         Layout.topMargin: 8
                         Layout.bottomMargin: 8
-                        text: usersView.viewModel ? usersView.viewModel.errorMessage : ""
+                        text: usersView.viewModel?.errorMessage ?? ""
                         color: AppStyle.Theme.colors.mutedText
                     }
                     AppStyle.Button {
