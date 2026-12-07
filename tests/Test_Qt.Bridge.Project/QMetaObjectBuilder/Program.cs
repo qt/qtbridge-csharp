@@ -75,6 +75,7 @@ namespace QMetaObjectBuilderFixture
     public sealed class MetadataObject
     {
         public SourceCodeDependency Dependency { get; } = new();
+        public MetadataItem SelectedItem => null;
 
         public event EventHandler<MetadataEventArgs> Changed;
         public event EventHandler<MetadataEventArgs> Updated;

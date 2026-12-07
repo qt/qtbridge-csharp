@@ -52,6 +52,8 @@ namespace Test_Qt.Bridge.Project.QMetaObjectBuilder
                 run.StdOut);
             Assert.Contains($"PASS   : {fixture}::test_metadata_array_methods()", run.StdOut);
             Assert.Contains($"PASS   : {fixture}::test_metadata_event_delivery()", run.StdOut);
+            Assert.Contains($"PASS   : {fixture}::test_null_object_property()", run.StdOut);
+            Assert.DoesNotContain("QDotNetDynamicObject: Unrecognized type: \"\"", run.StdOut);
             Assert.IsEmpty(messages.Fail);
         }
     }

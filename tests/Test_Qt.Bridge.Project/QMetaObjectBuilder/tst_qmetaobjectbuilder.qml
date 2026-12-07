@@ -54,6 +54,12 @@ Item {
             compare(items.get(1).value, 2)
         }
 
+        function test_null_object_property() {
+            verify("selectedItem" in fixture)
+            const item = fixture.selectedItem
+            compare(item ? item.value : -1, -1)
+        }
+
         function test_metadata_event_delivery() {
             fixture.raiseEvents()
             tryCompare(root, "changedCount", 1)

@@ -64,6 +64,9 @@ static const QHash<QString, Factory>& registry()
 
 QObject *QtDotNet::objectDispatch(QDotNetRef &args, const QObject *context)
 {{
+    if (!args.isValid())
+        return nullptr;
+
     const QString key = QDotNetType(args.type()).stableAssemblyQualifiedName();
     if (const auto it = registry().constFind(key); it != registry().cend())
         return (*it)(args, context);
