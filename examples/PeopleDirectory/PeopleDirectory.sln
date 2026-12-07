@@ -1,0 +1,51 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+
+# Copyright (C) 2026 The Qt Company Ltd.
+# SPDX-License-Identifier: LicenseRef-Qt-Commercial OR BSD-3-Clause
+
+VisualStudioVersion = 17.13.35828.75
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "App.Qml", "App.Qml\App.Qml.csproj", "{6E2A6ECC-0B10-47C5-B725-528528F10CD5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Core", "Core\Core.csproj", "{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|ARM64 = Debug|ARM64
+		Debug|x64 = Debug|x64
+		Release|Any CPU = Release|Any CPU
+		Release|ARM64 = Release|ARM64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|ARM64.ActiveCfg = Debug|ARM64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|ARM64.Build.0 = Debug|ARM64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|x64.ActiveCfg = Debug|x64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Debug|x64.Build.0 = Debug|x64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|ARM64.ActiveCfg = Release|ARM64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|ARM64.Build.0 = Release|ARM64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|x64.ActiveCfg = Release|x64
+		{6E2A6ECC-0B10-47C5-B725-528528F10CD5}.Release|x64.Build.0 = Release|x64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|ARM64.ActiveCfg = Debug|ARM64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|ARM64.Build.0 = Debug|ARM64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|x64.ActiveCfg = Debug|x64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Debug|x64.Build.0 = Debug|x64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|ARM64.ActiveCfg = Release|ARM64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|ARM64.Build.0 = Release|ARM64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|x64.ActiveCfg = Release|x64
+		{91C81B1C-DBFE-49DF-9268-FE6BD6BF5D2E}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
