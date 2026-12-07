@@ -12,7 +12,10 @@ public sealed partial class MainViewModel : ViewModelBase
     private readonly IViewModelFactory factory;
 
     public ViewModelBase Current => navigation.Current;
-    public UsersViewModel Users => Current as UsersViewModel;
+    private UsersViewModel shownUsers;
+
+    // Stays set while the details are shown, so the list keeps its items and scroll position.
+    public UsersViewModel Users => shownUsers;
     public UserDetailsViewModel UserDetails => Current as UserDetailsViewModel;
 
     public string Title => "People" + Current switch
@@ -35,7 +38,10 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (e.PropertyName is null or { Length: 0 } or nameof(INavigationService.Current)) {
             OnPropertyChanged(nameof(Current));
-            OnPropertyChanged(nameof(Users));
+            if (Current is UsersViewModel users && users != shownUsers) {
+                shownUsers = users;
+                OnPropertyChanged(nameof(Users));
+            }
             OnPropertyChanged(nameof(UserDetails));
             OnPropertyChanged(nameof(Title));
         }

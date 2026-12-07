@@ -61,10 +61,33 @@ public sealed partial class UsersViewModel(
     {
         var query = SearchText.Trim();
         var matches = query.Length == 0 ? allUsers : [.. allUsers.Where(x => Matches(x, query))];
-        FilteredUsers.Clear();
-        foreach (var user in matches)
-            FilteredUsers.Add(user);
+        var matchIds = matches.Select(x => x.Id).ToHashSet();
+        for (var i = FilteredUsers.Count - 1; i >= 0; --i) {
+            if (!matchIds.Contains(FilteredUsers[i].Id))
+                FilteredUsers.RemoveAt(i);
+        }
+        for (var i = 0; i < matches.Count; ++i) {
+            var user = matches[i];
+            var at = IndexOf(user.Id, i);
+            if (at < 0) {
+                FilteredUsers.Insert(i, user);
+                continue;
+            }
+            if (at != i)
+                FilteredUsers.Move(at, i);
+            if (FilteredUsers[i] != user)
+                FilteredUsers[i] = user;
+        }
         OnPropertyChanged(nameof(ResultSummary));
+    }
+
+    private int IndexOf(Guid id, int start)
+    {
+        for (var i = start; i < FilteredUsers.Count; ++i) {
+            if (FilteredUsers[i].Id == id)
+                return i;
+        }
+        return -1;
     }
 
     private static bool Matches(User u, string q)

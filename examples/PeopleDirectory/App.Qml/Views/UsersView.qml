@@ -92,8 +92,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: searchBox.implicitHeight
                 color: AppStyle.Theme.colors.mutedText
-                text: usersView.viewModel
-                    && !usersView.viewModel.isLoading ? usersView.viewModel.resultSummary : ""
+                text: usersView.viewModel ? usersView.viewModel.resultSummary : ""
                 horizontalAlignment: Label.AlignRight
                 verticalAlignment: Label.AlignVCenter
             }
@@ -116,7 +115,9 @@ Item {
                     active: true
                     implicitWidth: 20
                 }
-                model: viewModel && !viewModel.isLoading ? viewModel.filteredUsers : []
+                model: viewModel ? viewModel.filteredUsers : []
+                enabled: !!viewModel && !viewModel.isLoading
+                opacity: enabled ? 1 : 0.5
                 delegate: AppStyle.CardButton {
                     id: user
                     required property var item

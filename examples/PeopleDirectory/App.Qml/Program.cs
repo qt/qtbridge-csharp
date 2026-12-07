@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PeopleDirectory.Core.Hosting;
 using PeopleDirectory.Core.ViewModels;
 using Qt.Quick;
+using Qt.Threading;
 
 // Not used in QML; keeps these types and their dependencies out of the generated code.
 [assembly: Qt.IgnoreType(typeof(Guid), typeof(Task<>), typeof(CancellationToken))]
@@ -28,11 +29,9 @@ public sealed class ViewModelTypes
 
 internal static class Program
 {
-    private static ApplicationHost applicationHost;
-
     internal static async Task Main(string[] args)
     {
-        applicationHost = ApplicationHost.Create(args);
+        await using var applicationHost = ApplicationHost.Create(args);
         await applicationHost.StartAsync();
 
         var mainViewModel = applicationHost.Services.GetRequiredService<MainViewModel>();
@@ -42,15 +41,17 @@ internal static class Program
             ViewModel = mainViewModel
         });
 
-        await mainViewModel.InitializeAsync();
+        try {
+            // Main does not run on the UI thread. Started there, InitializeAsync also
+            // continues there after each await.
+            await Dispatcher.UIThread.InvokeAsync(() => mainViewModel.InitializeAsync());
+        } catch (OperationCanceledException) {
+            // The window was closed before loading finished.
+        }
 
         Qml.WaitForExit();
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        try {
-            await applicationHost.StopAsync(timeout.Token);
-        } finally {
-            await applicationHost.DisposeAsync();
-        }
+        await applicationHost.StopAsync(timeout.Token);
     }
 }
