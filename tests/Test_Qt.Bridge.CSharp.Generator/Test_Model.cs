@@ -188,6 +188,8 @@ namespace Test_Qt.Bridge.CSharp.Generator
 
                     [Qt.Ignore]
                     public override bool CanFetchMore(ModelIndex parent) => false;
+
+                    public override void FetchMore(ModelIndex parent) { }
                 }
             }
             """;
@@ -291,6 +293,19 @@ namespace Test_Qt.Bridge.CSharp.Generator
                 "Non-ignored override RoleNames must appear in the generated output.");
             Assert.DoesNotContain("canFetchMore", combined,
                 "Ignored override CanFetchMore must not appear in the generated output.");
+        }
+
+        [TestMethod]
+        public async Task Void_ModelOverride_ReturnsWithoutAValueAfterAnException()
+        {
+            using var result = await TestCodeGenerator.GenerateAsync(
+                [SourceWithIgnoredModelOverride],
+                sourceRefs: [ApiAssembly, AdapterAssembly],
+                ct: TestContext.CancellationTokenSource.Token);
+
+            var implementation = result.Sink.Files["source/cpp/test/myitemmodel.cpp"];
+            StringAssert.Matches(implementation, new System.Text.RegularExpressions.Regex(
+                @"(?s)::fetchMore\([^)]*\).*?catch \(const QDotNetException &e\)\s*\{[^}]*return;\s*\}"));
         }
 
         [TestMethod]

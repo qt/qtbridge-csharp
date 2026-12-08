@@ -280,6 +280,7 @@ QObject::connect(q, &{type.MFn(Ns | Name)}::modelChanged, [q](QObject *evObj)
 mutable QDotNetSafeMethod<{string.Join(", ", fnTypes)}> {func.MFn(Func)} = nullptr;";
             ////////////////////////////////////////////////////////////////////////////////////////
             //
+            var fallbackReturn = retType == "void" ? "return;" : "return {};";
             context.Implementation += $@"
 {retType} {context.Type.MFn(Ns | Name)}::{func.MFn(Name)}({string.Join(", ", formalArgs)}){Wrap}
 {(isConst ? " const" : "")}
@@ -292,7 +293,7 @@ mutable QDotNetSafeMethod<{string.Join(", ", fnTypes)}> {func.MFn(Func)} = nullp
     if (auto *js = qjsEngine(this); js)
         js->throwError(e.toString());
     qWarning() << e.toString();
-    return {{}};
+    {fallbackReturn}
 }} }}
 {Blank}";
             return Ok;
