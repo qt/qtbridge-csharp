@@ -130,9 +130,14 @@ jobs:
                          versions: [{name: $affects_version}],
                          labels: [$jira_label],
                          summary: $summary, description: $description}}')
-            key=$(curl -sS --fail-with-body -u "$JIRA_USER:$JIRA_TOKEN" \
+            # Jira's error response names the rejected field.
+            if ! created=$(curl -sS --fail-with-body -u "$JIRA_USER:$JIRA_TOKEN" \
               -H "Content-Type: application/json" -d "$payload" \
-              "$JIRA_URL/rest/api/2/issue" | jq -er '.key | strings')
+              "$JIRA_URL/rest/api/2/issue"); then
+              printf 'Jira rejected the issue: %s\n' "$created" >&2
+              exit 1
+            fi
+            key=$(jq -er '.key | strings' <<< "$created")
           fi
 
           if [[ ! "$key" =~ ^QTBRIDGES-[0-9]+$ ]]; then
