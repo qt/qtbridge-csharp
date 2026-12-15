@@ -68,7 +68,7 @@ namespace Test_Qt.Bridge.CSharp.Generator.Support
         {
             foreach (Match property in Regex.Matches(header, @"Q_PROPERTY\((?<decl>[^)]*)\)")) {
                 var tokens = property.Groups["decl"].Value
-                    .Split([' ', '\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+                    .Split(new[] { ' ', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
                 var accessor = Array.FindIndex(tokens,
                     token => token is "READ" or "WRITE" or "MEMBER");
                 var notify = Array.IndexOf(tokens, "NOTIFY");
