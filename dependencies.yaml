@@ -1,4 +1,4 @@
 dependencies:
-  ../../qt/qtquick3dphysics:
-    ref: 6514607dec860d7a5f2a42619ecac9322cfb91e2
+  ../../qt/qtdeclarative:
+    ref: 4332fbbb4c340463dc8cee36dda0c85d932122d8
     required: true
